@@ -1,5 +1,5 @@
 # Protocole de vibecoding — Documentation générique
-> **v2.3** — Révision du 2026-06-21. Voir section [Changelog](#changelog) pour le détail des modifications.
+> **v8.1** — Révision du 2026-11-23. Voir [`CHANGELOG.md`](CHANGELOG.md) pour l'historique complet des versions.
 
 ## Pourquoi ce fichier
 
@@ -38,6 +38,7 @@ Faire `/close`+`/start` entre chaque phase serait sur-ingénié. Faire `/compact
 | Écrire un plan / roadmap | Opus |
 | Appliquer un plan | Sonnet |
 | Debug | Opus (voir note) |
+| Phase de refacto ou migration structurelle | Opus |
 | Tâche isolée, sans dépendances, sans effet de bord possible | Haiku |
 
 > **Note modèles de debug :** Utiliser **Opus** par défaut pour le debug. Pour les bugs complexes impliquant plusieurs couches, préférer Opus en mode extended thinking si disponible.
@@ -115,6 +116,10 @@ Structure fixe. Taille maximale par section indiquée — à respecter pour cont
 
 > **Section "Dernière session" :** remplace l'ancien fichier `derniere_session.md` (fusionné en v2.1) — un fichier de moins à lire au `/start` et à réécrire au `/close`. Écrasée intégralement par `/close` avec la synthèse de session ; l'historique des sessions reste consultable via git.
 
+> **Rotation des sessions (Phase 4) :** Pour éviter l'accumulation d'historique mort, `signals.md` ne conserve que la **dernière session** (seuil = 1 bloc `# Session du`). Les sessions précédentes sont automatiquement déplacées vers `_contexte/archive_sessions.md` (format append-only, séparées par `---`). Le fichier `archive_sessions.md` n'est **jamais** chargé par `/start` — il sert uniquement de stockage historique pour consultation manuelle.
+
+> **Backlog (`_contexte/backlog.md`) :** les actions ouvertes de `signals.md` (section « Actions ouvertes » ou « Questions ouvertes ») sont plafonnées à 20 entrées et ne portent que ce qui appelle une action ou une décision dans les prochaines sessions (P1 ; P2 avec suite identifiée ; attente de réponse ; décision requise avant déploiement). Le reste (dette technique, findings de revue non corrigés, améliorations différées, pistes « à juger acceptable ») va dans `backlog.md` : même format `fait quand:` / `réf:`, ajout en fin de fichier, créé à la première entrée, **jamais chargé par `/start`**. Une entrée n'est écartée comme doublon que si son objet est identique à celui d'une entrée existante (une même `réf:` ne suffit pas). Une entrée traitée ou écartée est supprimée par le `/close` qui le constate ; le fichier vide est supprimé ; une entrée devenue urgente est promue dans `signals.md` (écrire, relire, puis retirer). Chaque entrée porte une catégorie (`[dette]`, `[finding]`, `[amélioration]`, `[piste]`) et un `réf:` précis dont l'existence est vérifiée avant écriture ; sans `réf:` valide, elle reste dans `signals.md`. `signals.md` n'en garde qu'une ligne de renvoi « Backlog : N entrées (dette a, finding b… , sans catégorie e ; dont s sans `réf:` précis) — `_contexte/backlog.md` », qui n'est pas une action et ne compte pas dans le plafond. À chaque `/close`, les entrées dont le `réf:` cite un fichier modifié pendant la session sont proposées à la promotion dans le bilan. `/close` contrôle la péremption des actions reportées et propose, sans l'imposer, le retrait des obsolètes et le tri au-delà de 20 entrées.
+
 ---
 
 # /start [zone]
@@ -122,15 +127,62 @@ Structure fixe. Taille maximale par section indiquée — à respecter pour cont
 > **Frontmatter :** le fichier `.claude/commands/start.md` porte `model: haiku` — la ligne "/start → Haiku" de la table des modèles est appliquée automatiquement.
 
 Charge `signals.md`, `contexte.md`, et `roadmap*.md` si présente — sans fichier manifest intermédiaire.
+Étape 2b : si `<dossier>/agent_role.md` existe (zone-agent créée via `/create_agent`), la charger et
+l'afficher intégralement avant `signals.md`. Absent pour une zone racine classique.
+
+Étape 4 : par défaut, recopie mot pour mot « Prochaine étape exacte » et « Question bloquante » de la
+dernière session ; `--complet`, ou l'absence de l'une des deux sections, affiche `signals.md` en
+entier. Dans tous les cas, une ligne de compteurs (actions ouvertes, P1, backlog, phase en cours)
+termine l'affichage, les parties sans objet retirées. Étape 4b : seules
+les `réf:` des actions citées par la prochaine étape sont lues d'office.
+
+Étape 4c : sur l'intégralité de `signals.md` (pas seulement la partie affichée), signale (sans rien déplacer) les éléments
+manifestement mal classés : action d'une autre zone, action métier à la racine, doublon avec le
+`signals.md` de la zone propriétaire (lu effectivement avant de conclure ; « non vérifiable » seulement
+si le fichier n'existe pas). Les éléments déjà marqués `[à transférer vers <alias>]` sont résumés
+en une ligne de comptage, sans détail.
 
 Voir `templates/.claude/commands/start.md`.
 
 
 # /close [zone]
 
-> **Frontmatter :** le fichier `.claude/commands/close.md` porte `model: sonnet` et `allowed-tools` autorisant `git status/diff/add/commit` — plus de prompts de permission au commit de clôture.
+> **Frontmatter :** le fichier `.claude/commands/close.md` porte `model: sonnet` et `allowed-tools` autorisant `git status/diff/add/commit/remote/push` — plus de prompts de permission au commit ni au push de clôture. L'étape 14 est conditionnelle : pas de push si une règle projet l'interdit ou si `git remote` est vide.
+
+Étape 3-bis : chaque action, décision et point d'attention est attribué à sa zone propriétaire avant
+écriture ; la racine ne garde que la coordination transversale ; un écart entre la zone fermée et le
+travail réalisé est signalé ; les droits d'écriture suivent `agent_role.md` ; une action déjà présente
+dans sa zone (même objet ; une même `réf:` ne suffit pas) est mise à jour, jamais dupliquée ; un constat sur une autre zone va dans son `signals.md` (ou `[à transférer vers <alias>]`) ; un transfert écrit à la destination avant de retirer
+de la source. Étape 13 : statut Git (suivi/ignoré) de chaque fichier de signal contrôlé avant d'annoncer un commit.
 
 Voir `templates/.claude/commands/close.md`.
+
+
+# /create_agent <chemin_projet_cible> <dossier> [rôle]
+
+> **Frontmatter :** `.claude/commands/create_agent.md` porte `model: sonnet`. Commande volontairement
+> **jamais copiée** dans les projets cibles — elle reste dans le kit et s'exécute toujours depuis lui,
+> le projet cible étant fourni en premier argument (chemin absolu).
+
+Crée un agent (« zone à rôle » : `agent_role.md` + `_contexte/` propre, enregistrée dans
+`<projet_cible>/zones.md`, pilotable par `/start`/`/close`) dans un projet cible externe. Procédure en
+phases ancrées : `[PREFLIGHT]` résout l'argument et vérifie que le `start.md` du projet cible charge
+bien la charte automatiquement (sinon avertit et demande confirmation, plutôt que de créer un agent
+silencieusement inopérant) ; `[COLLECTE]` pose une question unique groupée (rôle durable — jamais
+inventé par défaut, périmètre d'écriture, confirmation du mode) puis analyse la stack du projet cible
+si le résultat sera utilisé ; `[ECRITURE]` écrit tous les fichiers d'un coup, en distinguant mode
+**création** (nouvel alias, contrôle d'unicité avant écriture dans `zones.md`) et mode **conversion**
+(alias déjà présent pointant vers le dossier demandé : complète sans jamais toucher `zones.md` ni un
+`signals.md` existant) ; `[SORTIE]` propose (une seule fois par appel) de copier dans le presse-papier
+un message court de mise à jour pour l'agent racine du projet cible, résumant les agents créés — jamais
+écrit dans les fichiers du projet cible —, puis récapitule et recommande Opus pour la phase `[AUDIT]`.
+Charte générée depuis `templates/agent_role_TEMPLATE.md`. Étape `[ECRITURE]` alimente aussi
+`ameliorations_create_agent.md` (racine du kit, jamais dans le projet cible) à chaque création.
+`[AUDIT]` : analyse à froid de la commande elle-même (jamais automatique, Opus imposé) sur demande
+explicite seulement.
+
+Voir `.claude/commands/create_agent.md` et `templates/agent_role_TEMPLATE.md` (aucune copie dans
+`templates/.claude/commands/` : la commande n'est pas destinée à être copiée dans un projet).
 
 
 # ROADMAP.md
@@ -194,7 +246,7 @@ Script : voir `templates/ollama_call.py`.
 > $env:OLLAMA_LIVE_TEST = "1"
 > python -m unittest tests.test_ollama_call.OllamaCallTests.test_live_ollama_returns_a_response -v
 > ```
-> Le lanceur impose un délai maximal de 60 secondes et affiche une erreur lisible si l’API renvoie un JSON invalide ou une réponse inattendue.
+> Le lanceur utilise un délai de 180 secondes par défaut, paramétrable par `OLLAMA_TIMEOUT` (nombre positif de secondes), et affiche une erreur lisible si l’API renvoie un JSON invalide ou une réponse inattendue.
 
 ## Appel depuis Claude
 
@@ -256,7 +308,7 @@ Ne pas déléguer à Ollama quand :
 ## Contenu du kit
 
 ```
-claude-vibecoding-kit/
+VibeObs/
 ├── Protocole_start_close_context.md   <- ce document, copié dans _docs/
 ├── DEPLOYMENTS.md                      <- registre local des déploiements (ignoré par git)
 └── templates/
@@ -271,6 +323,7 @@ claude-vibecoding-kit/
     │   ├── contexte.md
     │   └── signals.md
     ├── ollama_call.py
+    ├── agent_role_TEMPLATE.md
     └── roadmap_TEMPLATE.md
 ```
 
@@ -281,7 +334,6 @@ claude-vibecoding-kit/
 | `{{ALIAS}}` | Alias court de la zone (ex: backend) |
 | `{{RACINE}}` | Chemin absolu de la racine du projet (argument fourni à `/init_projet`) |
 | `{{OBJECTIF}}` | Objectif du projet, 1-2 phrases |
-| `{{STACK}}` | Stack technique, liste courte |
 | `{{DATE}}` | Date du jour, AAAA-MM-JJ |
 
 Les placeholders apparaissent dans `templates/_contexte/*.md`, `templates/.claude/commands/*.md` et `templates/.claude/zones.md`. `CLAUDE.md`, `ollama_call.py` et `roadmap_TEMPLATE.md` sont génériques, copiés tels quels.
@@ -299,7 +351,7 @@ Procédure : voir `templates/.claude/commands/init_projet.md`.
 
 # /update — Mise à jour des fichiers de protocole
 
-Lancée depuis le repo du kit, avec en argument le chemin absolu du projet cible (ou `all`). Met à jour `start.md`, `close.md`, `CLAUDE.md` et `ollama_call.py` dans ce projet à partir de la dernière version du kit. Ne touche pas à `_contexte/`, `zones.md`, ni à la section "Données sensibles" et la section "Spécificités projet" de `CLAUDE.md`, ni au bloc `SPECIFICITES PROJET` de `start.md`/`close.md`. Un commit de sauvegarde est effectué dans le repo du projet cible avant toute modification.
+Lancée depuis le repo du kit, avec en argument le chemin absolu du projet cible (ou `all`). Met à jour `start.md`, `close.md`, `CLAUDE.md` et `ollama_call.py` dans ce projet à partir de la dernière version du kit, et propose (sur confirmation, jamais automatique) de créer `AGENTS.md` si absent. Ne touche pas à `_contexte/`, `zones.md`, ni à la section "Données sensibles" et la section "Spécificités projet" de `CLAUDE.md`, ni au bloc `SPECIFICITES PROJET` de `start.md`/`close.md`, ni à un `AGENTS.md` déjà présent. Un commit de sauvegarde est effectué dans le repo du projet cible avant toute modification.
 
 `init_projet.md` et `update.md` ne sont pas déployés dans les projets — ils restent dans le kit.
 
@@ -312,159 +364,19 @@ Lancée depuis le repo du kit, avec en argument le chemin absolu du projet cible
 Procédure : voir `templates/.claude/commands/update.md`.
 
 
-# /create_memory — Mémoire projet persistante
+# /create_memory [alias_zone] [contenu] — Mémoire projet persistante
 
-Gère `.claude/memory.md` : décisions et préférences explicitement enregistrées, relues au démarrage de chaque session.
+Gère deux niveaux : `.claude/memory.md` (mémoire globale, tout le projet) et, si le premier mot de l'argument correspond à un alias de `.claude/zones.md`, `<dossier_zone>/_contexte/memory.md` (mémoire propre à cette zone). Les deux sont relus au démarrage de session (`.claude/memory.md` systématiquement, `_contexte/memory.md` de la zone résolue via l'étape 2c de `/start`).
 
 Procédure : voir `templates/.claude/commands/create_memory.md`.
 
 ## Règle d'utilisation
 
-Ne jamais écrire directement dans `.claude/memory.md` — passer uniquement par `/create_memory`. Ne jamais y écrire des informations éphémères (état courant, session en cours) : réserver aux décisions, préférences et contexte persistants.
+Ne jamais écrire directement dans ces fichiers — passer uniquement par `/create_memory`. Ne jamais y écrire des informations éphémères (état courant, session en cours) : réserver aux décisions, préférences et contexte persistants.
 
 ---
 
 # Changelog
 
-## v2.18 — 2026-07-17
-
-**`/update`**
-- Réécrit désormais version/date d'une ligne `DEPLOYMENTS.md` existante (au lieu de l'ignorer).
-- Migre automatiquement le contenu "Spécificités projet" détecté (lignes ou sections orphelines), sans poser de question.
-- Nouvelle étape de vérification post-update (7 contrôles) avant confirmation, avec statut "⚠️" en cas d'échec.
-
-## v2.17 — 2026-07-17
-
-**Base de connaissances**
-- `base_connaissances/` : audit reproductible des projets déployés (git, `_contexte/`, roadmaps, mémoire projet, transcripts Claude Code) — index, fiche par projet, analyse transversale (frictions, patterns terrain) et propositions d'amélioration priorisées.
-
-## v2.16 — 2026-07-17
-
-**Synchronisation documentaire**
-- `/doc_sync` exclut les blocs `SPECIFICITES PROJET` de `start.md` et `close.md` lors du contrôle des fichiers miroir ; les règles locales sont ainsi préservées sans faux conflit.
-
-## v2.15 — 2026-07-17
-
-**Délégation Ollama**
-- Ajout d’une suite `unittest` (dont un appel réel opt-in) et renforcement du lanceur : délai de 60 secondes, erreurs explicites pour les réponses JSON invalides ou inattendues.
-
-## v2.14 — 2026-07-17
-
-**Délégation Ollama**
-- `ollama_call.py` remplace le lanceur Bash : exécution via `python ollama_call.py "<prompt>"`, compatible Windows sans WSL, avec sortie UTF-8. `/init_projet`, `/update` et `CLAUDE.md` sont alignés ; les bytecodes Python sont ignorés par Git.
-
-## v2.13 — 2026-07-17
-
-**`/close`**
-- Si le `README.md` du projet cible n'existe pas encore : création automatique (objectif, stack, structure, état actuel) au lieu de demander confirmation.
-
-**`/update`**
-- Suppression des références obsolètes au mécanisme de substitution `{{ALIAS}}`/`{{RACINE}}` dans `start.md`/`close.md` (ces fichiers lisent `zones.md` directement depuis une version antérieure du kit). Correction de l'objectif, du message de confirmation et de la liste de fichiers copiés en mode initialisation, qui mentionnaient à tort `init_projet.md`/`update.md` comme fichiers propagés vers les projets cibles.
-
-## v2.12 — 2026-07-17
-
-**`/init_projet`**
-- Nouvelle étape (avant la confirmation finale) listant tous les fichiers créés ou modifiés au cours de l'initialisation, sous forme de liens cliquables (chemin absolu).
-
-## v2.11 — 2026-07-17
-
-**`/init_projet`**
-- Inversion du sens de lancement : se lance désormais depuis le repo du kit, argument = chemin absolu du projet cible à initialiser (au lieu de l'inverse). Opérations de copie référencées explicitement via ce chemin ; `DEPLOYMENTS.md`/`CHANGELOG.md` lus à la racine du kit.
-
-## v2.10 — 2026-07-14
-
-- `ollama_call.sh` : suppression de la dépendance `jq`, encodage/décodage JSON via `python`/`python3`, remontée explicite des erreurs HTTP Ollama. Modèle par défaut changé de `gemma3:4b` à `gemma4:e4b`.
-- `/update` : ajout de `ollama_call.sh` à la table des fichiers propagés vers les projets cibles (absent jusqu'ici — bug corrigé).
-
-## v2.9 — 2026-07-03
-
-**`/update`**
-- Inversion du sens de lancement : se lance désormais depuis le repo du kit, argument = chemin absolu du projet cible (au lieu de l'inverse). Opérations sur le projet cible référencées explicitement (`git -C <cible> ...`) ; `DEPLOYMENTS.md`/`CHANGELOG.md` lus à la racine du kit.
-
-## v2.8 — 2026-07-03
-
-**`CLAUDE.md`, `start.md`, `close.md`**
-- Nouvelle zone "Spécificités projet" (section CLAUDE.md, bloc marqueur start.md/close.md) préservée intégralement par `/update`, au même titre que "Données sensibles". Convention de référencement explicite par étape/section pour limiter la perte de position logique (la zone est toujours en fin de fichier).
-
-**`/update`**
-- Si la zone "Spécificités projet" est absente (fichier jamais migré) : détection par diff contre le fichier kit, question à l'utilisateur (migrer/ignorer/décider ligne par ligne), y compris en mode `/update all` (pause ciblée sur le projet concerné, sans interrompre le batch).
-
-**`.claude/commands/close.md` (kit)**
-- Lancement de `/doc_sync` ajouté entre l'étape 8 et l'étape 9, via sa propre zone "Spécificités projet" (non répercuté dans le template déployé, spécifique au repo du kit).
-
-## v2.7 — 2026-07-03
-
-**`/update`**
-- Nouveau mode batch `/update all` : lancé depuis le repo du kit, applique la procédure standard à tous les projets listés dans `DEPLOYMENTS.md`, sans confirmation intermédiaire. Chemin introuvable ou non-git → échec noté, batch non interrompu. Résumé final par projet.
-
-## v2.6 — 2026-07-03
-
-**`CLAUDE.md`**
-- Nouvelle section "Roadmap" : critères de création, format canonique, et règle "Contenu des phases" (tests intégrés à la phase fonctionnelle sauf volume important ; refacto en phase dédiée uniquement si dette technique visible et trop large pour la phase suivante). Choix de la localiser dans `CLAUDE.md` (chargé en permanence) plutôt qu'une commande `/roadmap` dédiée, pour couvrir les demandes formulées de façon informelle en cours de session.
-- Section "ROADMAP.md" de ce document mise à jour en conséquence ; référence obsolète au "manifest" supprimée.
-
-## v2.5 — 2026-07-03
-
-**`/close`**
-- Nouvelle étape 9 : avant le commit, relire les étapes 3 à 8 et confirmer explicitement leur exécution. Toute commande de génération/build associée à une étape et pas encore lancée doit l'être immédiatement, avant le commit. Étapes 9-10 deviennent 10-11.
-
-## v2.3 — 2026-06-21
-
-**Nouvelles commandes**
-- `/update` : met à jour les fichiers de protocole dans un projet déjà initialisé sans toucher aux données projet.
-- `/create_memory` : gestion de la mémoire projet persistante dans `.claude/memory.md`.
-
-**`zones.md`**
-- Table centralisée `alias → dossier réel`, copiée par `/init` dans `.claude/zones.md`. `start.md` et `close.md` lisent ce fichier au lieu d'embarquer la table statiquement.
-
-**`/start` et `/close`**
-- Argument absent = zone implicite (working directory courant) — plus d'erreur si omis.
-- `/start` étape 5b : lecture des `réf:` des actions ouvertes avant affichage de la synthèse.
-- `/close` étape 4 : invariant `fait quand:` / `réf:` sur chaque action ouverte dans `signals.md`.
-- `/close` : nouvelle étape 9 (bump `CHANGELOG.md`) ; étapes 9-10 deviennent 10-11.
-
-**`DEPLOYMENTS.md`**
-- Registre des projets initialisés via `/init`, stocké dans le dossier du kit (ignoré par git pour permettre un registre local par clone).
-
-## v2.2 — 2026-06-20
-
-**Affichage de `/start`**
-- Étape 5 de `/start` : `signals.md` est désormais affiché **intégralement** (sans résumé ni reformulation) au lieu d'être synthétisé. La synthèse pouvait omettre des actions ouvertes, échéances ou blocages ; l'affichage intégral garantit qu'aucun signal de pilotage n'est perdu au démarrage. Les autres fichiers (roadmap, contexte) restent résumés en complément.
-
-## v2.1 — 2026-06-12
-
-**Corrections**
-- `ollama_call.sh` : correction du bug d'échappement JSON. Le prompt était interpolé directement dans la chaîne JSON (`\"prompt\":\"$1\"`) — tout prompt contenant des guillemets ou des sauts de ligne (diffs, logs, listes de commits) cassait la requête. Le payload est désormais construit avec `jq -n --arg` et passé à curl via `-d @-`.
-
-**Simplification de la structure `_contexte/`**
-- Suppression du champ "Résumé de démarrage" du manifest : écrit par `/close` mais jamais lu par `/start` (qui le considérait comme potentiellement périmé). Le manifest se réduit à la liste "Charger au démarrage".
-- Fusion de `derniere_session.md` dans `signals.md` (nouvelle section "Dernière session", écrasée à chaque `/close`) : un fichier de moins à lire au `/start` et à réécrire au `/close`. L'historique des sessions reste consultable via git.
-- `/close` passe de 10 à 9 étapes ; `/start` charge 2 fichiers au lieu de 3 (hors roadmap).
-
-**Frontmatter des commandes**
-- `start.md` : `model: haiku`, `argument-hint: <zone>` — la ligne "/start → Haiku" de la table des modèles est appliquée automatiquement.
-- `close.md` : `model: sonnet`, `argument-hint: <zone>`, `allowed-tools` autorisant `git status/diff/add/commit` — supprime les prompts de permission au commit de clôture.
-
-## v2 — AAAA-MM-JJ
-
-**Nouvelles sections**
-- `Structure _contexte/` : formats canoniques stricts pour `_manifest.md`, `contexte.md` et `signals.md`. Élimine l'ambiguïté sur ce que `/start` doit charger et ce que `/close` doit produire.
-- `/init` : initialisation basée sur un kit de templates (`templates/`). Claude pose 6 questions, copie les fichiers, remplace 5 placeholders (`{{ALIAS}}`, `{{RACINE}}`, `{{OBJECTIF}}`, `{{STACK}}`, `{{DATE}}`). Pas de génération de contenu — uniquement copie + substitution.
-
-**Modifications `/start`**
-- Ordre de lecture hiérarchisé : `signals.md` → `derniere_session.md` → `contexte.md` → roadmap. Priorité aux informations urgentes, économie de tokens si le contexte stable n'est pas nécessaire.
-- Le résumé de démarrage est maintenant produit à partir des fichiers lus, pas depuis le champ manifest (qui peut être périmé).
-
-**Modifications `/close`**
-- Étape 6 (signals) : ajout de la gestion des priorités [P1/P2] et de la section "Contexte chaud".
-- Étape 7 (manifest) : `/close` écrase désormais explicitement le "Résumé de démarrage" du manifest.
-- Étape 5 (contexte) : structure fixe avec tailles max par section et règle d'archivage à 10 décisions.
-- Étape 9 (git) : remplacement de `git status` seul par `git diff --name-only` + `git status` pour ne pas rater de fichiers. Ajout d'une règle explicite sur les commits partiels.
-
-**Modifications table modèles**
-- "Debug → Fable" remplacé par "Debug → Sonnet" avec note explicative. Fable n'est pas un modèle disponible publiquement.
-
-**Modifications Ollama**
-- Script `ollama_call.sh` : ajout d'une vérification de disponibilité du service au démarrage et d'une gestion d'erreur sur la réponse (`// "ERREUR: ..."` dans le pipe jq).
-- Ajout d'un test de sanité documenté.
-- Correction de la référence au modèle (`gemma3:4b` au lieu de `gemma4`).
+> **Source unique :** L'historique complet des versions est consigné dans [`CHANGELOG.md`](CHANGELOG.md).
+> Ce fichier ne duplique pas le changelog — voir `CHANGELOG.md` pour le détail des modifications par version.
