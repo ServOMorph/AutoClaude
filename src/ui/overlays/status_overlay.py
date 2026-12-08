@@ -3,9 +3,10 @@ import time
 import customtkinter as ctk
 from src.config.constants import (
     OVERLAY_WIDTH, OVERLAY_HEIGHT, OVERLAY_MARGIN,
-    OVERLAY_ALPHA, OVERLAY_COLOR_ACTIVE, OVERLAY_COLOR_INACTIVE, OVERLAY_TEXT_COLOR,
+    OVERLAY_GAP, OVERLAY_ALPHA, OVERLAY_TRANSPARENT_KEY, COLOR_CLAUDE,
 )
 from src.config import settings
+from src.ui import theme
 from src.core.virtual_desktop import VirtualDesktopManager, is_cloaked, reassert_topmost
 from src.core.logger import get_logger
 
@@ -20,13 +21,19 @@ REMAP_THROTTLE_S = 4.0
 class StatusOverlay(ctk.CTkToplevel):
     """Indicateur flottant always-on-top pour l'état de l'autoclick."""
 
-    def __init__(self, master, on_toggle: callable):
+    def __init__(self, master, on_toggle: callable, short: str = "CL",
+                 position_key: str = "overlay", stack_index: int = 0,
+                 color: str = COLOR_CLAUDE):
         super().__init__(master)
+        self._short = short
+        self._position_key = position_key
+        self._color = color
         self.on_toggle = on_toggle
         self.active = False
+        self.visible = False
 
         # Configuration de la fenêtre
-        self.title("AutoClaude Overlay")
+        self.title(f"AutoClaude Overlay {short}")
         self.overrideredirect(True)  # Pas de bordures
         self.attributes("-topmost", True)  # Toujours au-dessus
         self.attributes("-alpha", OVERLAY_ALPHA)
@@ -39,51 +46,56 @@ class StatusOverlay(ctk.CTkToplevel):
                 pass
 
         # Positionnement (chargement ou défaut bas-gauche)
-        saved_x = settings.get("overlay_x")
-        saved_y = settings.get("overlay_y")
+        saved_x = settings.get(f"{position_key}_x")
+        saved_y = settings.get(f"{position_key}_y")
 
         if saved_x is not None and saved_y is not None:
             x, y = saved_x, saved_y
         else:
             screen_h = self.winfo_screenheight()
             x = OVERLAY_MARGIN
-            y = screen_h - OVERLAY_HEIGHT - OVERLAY_MARGIN
+            y = screen_h - OVERLAY_MARGIN - OVERLAY_HEIGHT - (OVERLAY_HEIGHT + OVERLAY_GAP) * stack_index
 
         self.geometry(f"{OVERLAY_WIDTH}x{OVERLAY_HEIGHT}+{x}+{y}")
 
-        # Frame principale cliquable
+        # Pastille arrondie : le fond de la fenêtre est rendu transparent.
+        self.configure(fg_color=OVERLAY_TRANSPARENT_KEY)
+        if sys.platform == "win32":
+            try:
+                self.attributes("-transparentcolor", OVERLAY_TRANSPARENT_KEY)
+            except Exception:
+                pass
+
         self.main_frame = ctk.CTkFrame(
             self,
-            fg_color=OVERLAY_COLOR_INACTIVE,
-            corner_radius=10,
-            border_width=0
+            fg_color=theme.PALETTE["bg_secondary"],
+            bg_color=OVERLAY_TRANSPARENT_KEY,
+            corner_radius=OVERLAY_HEIGHT // 2,
+            border_width=1,
+            border_color=theme.PALETTE["border"],
         )
         self.main_frame.pack(expand=True, fill="both")
 
-        self.label = ctk.CTkLabel(
-            self.main_frame,
-            text="CL OFF",
-            font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
-            text_color=OVERLAY_TEXT_COLOR,
-            fg_color="transparent"
-        )
-        self.label.pack(side="left", expand=True, padx=(10, 0))
+        def make_label(text, size, weight="normal"):
+            return ctk.CTkLabel(
+                self.main_frame, text=text, width=0, height=18, cursor="hand2",
+                font=ctk.CTkFont(family="Segoe UI", size=size, weight=weight),
+                text_color=theme.PALETTE["text_muted"], fg_color="transparent",
+            )
 
-        self.count_label = ctk.CTkLabel(
-            self.main_frame,
-            text="0",
-            font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
-            text_color=OVERLAY_TEXT_COLOR,
-            fg_color="transparent"
-        )
-        self.count_label.pack(side="right", expand=True, padx=(0, 10))
+        self.dot = make_label("●", 11)
+        self.dot.pack(side="left", padx=(11, 5), pady=2)
+        self.label = make_label(short, 11, "bold")
+        self.label.pack(side="left", pady=2)
+        self.count_label = make_label("0", 11)
+        self.count_label.pack(side="right", padx=(4, 11), pady=2)
 
         # Drag & Toggle
         self._drag_start_x = 0
         self._drag_start_y = 0
         self._is_dragging = False
 
-        for widget in [self.main_frame, self.label, self.count_label]:
+        for widget in [self.main_frame, self.dot, self.label, self.count_label]:
             widget.bind("<Button-1>", self._start_drag)
             widget.bind("<B1-Motion>", self._do_drag)
             widget.bind("<ButtonRelease-1>", self._stop_drag)
@@ -163,7 +175,7 @@ class StatusOverlay(ctk.CTkToplevel):
 
     def _finish_remap(self):
         try:
-            if self.winfo_exists():
+            if self.winfo_exists() and self.visible:
                 self.deiconify()
                 reassert_topmost(self._get_hwnd())
                 _log.info("Overlay remap terminé, cloaked=%s", is_cloaked(self._get_hwnd()))
@@ -191,15 +203,20 @@ class StatusOverlay(ctk.CTkToplevel):
             self._handle_toggle()
         else:
             # Sauvegarder la nouvelle position
-            settings.set("overlay_x", self.winfo_x())
-            settings.set("overlay_y", self.winfo_y())
+            settings.set(f"{self._position_key}_x", self.winfo_x())
+            settings.set(f"{self._position_key}_y", self.winfo_y())
         self._is_dragging = False
 
     def _handle_toggle(self):
-        self.active = not self.active
-        self.update_ui()
         if self.on_toggle:
             self.on_toggle()
+
+    def set_visible(self, visible: bool) -> None:
+        self.visible = visible
+        if visible:
+            self.deiconify()
+        else:
+            self.withdraw()
 
     def set_active(self, state: bool) -> None:
         if self.active != state:
@@ -207,15 +224,14 @@ class StatusOverlay(ctk.CTkToplevel):
             self.update_ui()
 
     def update_ui(self):
-        if self.active:
-            self.main_frame.configure(fg_color=OVERLAY_COLOR_ACTIVE)
-            self.label.configure(text="CL ON")
-        else:
-            self.main_frame.configure(fg_color=OVERLAY_COLOR_INACTIVE)
-            self.label.configure(text="CL OFF")
+        on = self.active
+        muted = theme.PALETTE["text_muted"]
+        self.main_frame.configure(border_color=self._color if on else theme.PALETTE["border"])
+        self.dot.configure(text_color=theme.PALETTE["success"] if on else muted)
+        self.label.configure(text_color=theme.PALETTE["text"] if on else muted)
 
     def set_click_count(self, count: int):
-        self.count_label.configure(text=str(count))
+        self.count_label.configure(text=f"{count:,}".replace(",", " "))
 
     def _keep_on_top(self):
         # `-topmost` est persistent — pas besoin de le réaffirmer ni de lift().

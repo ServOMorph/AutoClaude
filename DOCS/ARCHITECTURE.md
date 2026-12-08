@@ -1,4 +1,4 @@
-# Architecture AutoClaude v2.0
+# Architecture AutoClaude v2.6
 
 ## Vue d'ensemble
 
@@ -6,13 +6,16 @@
 AutoClaude/
 ├── run.py                  # Point d'entrée (4 lignes)
 ├── assets/
-│   ├── yes.png             # Template de détection par défaut
-│   └── logo.png            # Branding SéréniaTech
+│   ├── yes.png             # Template Claude Code
+│   ├── yes_opencode.png    # Template OpenCode
+│   └── Icone AutoClaude.*  # Logo et icône
 ├── src/
 │   ├── config/
 │   │   ├── constants.py    # Constantes globales (couleurs, paths, URLs, fenêtre)
 │   │   └── settings.py     # Persistance JSON (~/.autoclaude/settings.json)
 │   ├── core/
+│   │   ├── targets.py      # Définition des cibles (Claude Code, OpenCode)
+│   │   ├── click_stats.py  # Journal des clics par cible
 │   │   ├── monitors.py     # Énumération des moniteurs
 │   │   ├── detector.py     # Détection image par template matching
 │   │   ├── clicker.py      # Clic souris
@@ -29,7 +32,8 @@ AutoClaude/
 │       ├── components/
 │       │   ├── header.py
 │       │   ├── warning_banner.py
-│       │   ├── activate_button.py
+│       │   ├── target_card.py
+│       │   ├── overlay_toggle.py
 │       │   ├── protection_button.py
 │       │   └── footer.py
 │       ├── dialogs/
@@ -37,7 +41,7 @@ AutoClaude/
 │       │   ├── analytics_window.py
 │       │   └── model_badge_picker.py    # Sélection fenêtre VSCode + modèle
 │       └── overlays/
-│           ├── status_overlay.py        # Indicateur flottant ON/OFF
+│           ├── status_overlay.py        # Pastille flottante, une par cible
 │           ├── flash_indicator.py       # Cercle rouge debug clic
 │           └── model_badge.py           # Badge modèle attaché à une fenêtre VSCode
 └── DOCS/
@@ -48,10 +52,11 @@ AutoClaude/
 ```
 run.py
   └── AutoClaudeApp (CTk)
-        ├── AutoclickService.start()
+        ├── un AutoclickService par cible active
         │     ├── InputListener (thread)   ← Esc / auto-stop
         │     └── _run() (thread daemon)
-        │           └── loop: detector.locate() → clicker.click()
+        │           └── loop: [verrou] detector.locate() → clicker.click_and_return()
+        │                     → click_stats.increment(cible)
         └── ClaudeMdProtector.apply()      ← sur demande utilisateur
 ```
 
@@ -76,7 +81,21 @@ Chaque backend est importé au chargement du module avec `try/except` silencieux
 
 ### Séparation UI / service
 
-`AutoClaudeApp` ne contient aucune logique de détection. Elle instancie `AutoclickService` et passe des callbacks (`on_click`, `on_stop`) pour mettre à jour l'UI depuis le thread principal via `after()`.
+`AutoClaudeApp` ne contient aucune logique de détection. Elle instancie `AutoclickService` avec des callbacks (`on_click`, `on_counted`, `on_stop`). Ceux-ci s'exécutent dans le thread worker et déposent leur travail dans une `queue.Queue`, vidée par le thread principal Tk. `on_stop` ignore un ancien worker si la cible a été relancée entre-temps.
+
+L'application est la seule source de vérité : cartes et indicateurs ne font qu'afficher l'état et transmettre les demandes.
+
+### Plusieurs cibles — verrou partagé
+
+Chaque cible a son service et son thread, mais `_ACTION_LOCK` sérialise la capture d'écran et le clic : l'instance `mss` est partagée (handles GDI) et la souris est unique. Le verrou est tenu de la détection au clic, délai `PRE_CLICK_DELAY` compris.
+
+### Statistiques par cible
+
+`click_stats.json` (Claude Code, nom historique conservé : aucune migration) et `click_stats_opencode.json`. Chaque fichier contient `total`, `events` (365 jours) et `daily_totals` (jamais purgé).
+
+### Visibilité des indicateurs
+
+`AutoClaudeApp._pinned` retient les cibles activées depuis la fenêtre. Un indicateur est visible si sa cible y figure et si l'option « Indicateurs flottants » est cochée. Arrêter par un clic sur l'indicateur ou par Esc ne l'en retire pas ; le bouton Désactiver de la fenêtre le retire. Les coins arrondis utilisent `-transparentcolor`.
 
 ### Persistance paramètres
 

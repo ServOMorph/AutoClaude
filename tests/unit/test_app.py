@@ -105,3 +105,67 @@ def test_restore_model_badges_no_saved_entries_does_nothing():
         AutoClaudeApp._restore_model_badges(app)
 
     app._add_model_badge.assert_not_called()
+
+
+def test_stale_worker_does_not_stop_restarted_service():
+    """La fin d'un ancien worker ne désactive pas le service relancé entre-temps."""
+    import queue
+    from src.ui.app import AutoClaudeApp
+
+    app = Mock(spec=AutoClaudeApp)
+    app._ui_queue = queue.Queue()
+    old, new = Mock(), Mock()
+    app._services = {"opencode": new}
+
+    AutoClaudeApp._on_service_stopped(app, "opencode", old)
+    app._ui_queue.get_nowait()()
+    app._stop_service.assert_not_called()
+
+    AutoClaudeApp._on_service_stopped(app, "opencode", new)
+    app._ui_queue.get_nowait()()
+    app._stop_service.assert_called_once_with("opencode")
+
+
+def test_stop_service_leaves_other_target_running():
+    from src.ui.app import AutoClaudeApp
+
+    app = Mock(spec=AutoClaudeApp)
+    claude, opencode = Mock(), Mock()
+    app._services = {"claude": claude, "opencode": opencode}
+
+    AutoClaudeApp._stop_service(app, "opencode")
+
+    opencode.stop.assert_called_once()
+    claude.stop.assert_not_called()
+    assert app._services == {"claude": claude}
+
+
+def test_overlay_visible_only_when_pinned_and_enabled():
+    from src.ui.app import AutoClaudeApp
+
+    app = Mock(spec=AutoClaudeApp)
+    overlay = Mock()
+    app._overlays = {"claude": overlay}
+
+    for pinned, enabled, visible in [({"claude"}, True, True), (set(), True, False),
+                                     ({"claude"}, False, False)]:
+        app._pinned = pinned
+        with patch("src.ui.app.settings") as mock_settings:
+            mock_settings.get.return_value = enabled
+            AutoClaudeApp._sync_overlay(app, "claude")
+        overlay.set_visible.assert_called_with(visible)
+
+
+def test_only_window_button_unpins_overlay():
+    """Arrêter depuis la fenêtre retire l'indicateur, pas arrêter depuis l'indicateur."""
+    from src.ui.app import AutoClaudeApp
+
+    app = Mock(spec=AutoClaudeApp)
+    app._services = {"claude": Mock()}
+    app._pinned = {"claude"}
+
+    AutoClaudeApp._toggle_target(app, "claude")
+    assert app._pinned == {"claude"}
+
+    AutoClaudeApp._toggle_from_window(app, "claude")
+    assert app._pinned == set()

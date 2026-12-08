@@ -1,23 +1,22 @@
-"""TODO: description du module."""
+"""Pied de fenêtre : lien du dépôt et bouton Quitter."""
+
+import webbrowser
 
 import customtkinter as ctk
-from src.config.constants import VERSION
+from src.config.constants import URL_GITHUB
 from src.ui import theme
 
 
 class Footer(ctk.CTkFrame):
-    """TODO: description de Footer."""
-    def __init__(self, master, **kwargs):
-        """TODO: description de __init__."""
+    """Lien GitHub à gauche, Quitter à droite."""
+    def __init__(self, master, on_quit: callable = None, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
 
-        container = ctk.CTkFrame(self, fg_color="transparent")
-        container.pack(fill="x", pady=(0, 8))
-
-
-        version = ctk.CTkLabel(
-            container, text=f"v{VERSION}",
-            font=ctk.CTkFont(size=10),
-            text_color=theme.PALETTE["text_muted"],
+        link = ctk.CTkLabel(
+            self, text="Mises à jour sur GitHub ↗", cursor="hand2",
+            font=theme.font(12), text_color=theme.PALETTE["primary"],
         )
-        version.pack(side="top")
+        link.pack(side="left")
+        link.bind("<Button-1>", lambda _: webbrowser.open(URL_GITHUB))
+
+        theme.secondary_button(self, "Quitter", on_quit, width=100, height=32).pack(side="right")

@@ -10,33 +10,50 @@ from collections import defaultdict
 from src.core.logger import get_logger
 
 _STATS_DIR = Path.home() / ".autoclaude"
-_STATS_FILE = _STATS_DIR / "click_stats.json"
+# Le fichier Claude garde son nom historique : l'existant reste lisible sans migration.
+_STATS_FILENAMES = {
+    "claude": "click_stats.json",
+    "opencode": "click_stats_opencode.json",
+}
+DEFAULT_SOURCE = "claude"
 
 _lock = threading.Lock()
 
-# Buffer en mémoire pour éviter un write disque à chaque clic
-_buffer_count = 0
-_buffer_events: list[str] = []
 _FLUSH_EVERY = 20       # flush toutes les 20 clics
 _FLUSH_INTERVAL = 60.0  # flush toutes les 60 secondes au plus tard
 _EVENTS_MAX_DAYS = 365  # on ne conserve que les 365 derniers jours d'événements
 
-_last_flush_time = time.monotonic()
 
-# Cache du total sur disque — évite de relire le JSON à chaque appel get_total()
-_total_on_disk: int | None = None
+class _State:
+    """Buffer mémoire d'une source, pour éviter un write disque à chaque clic."""
+
+    def __init__(self):
+        self.events: list[str] = []
+        self.total_on_disk: int | None = None
+        self.last_flush = time.monotonic()
 
 
-def _load_raw() -> dict:
-    if not _STATS_FILE.exists():
-        return {"total": 0, "events": [], "daily_totals": {}}
+_states: dict[str, _State] = {source: _State() for source in _STATS_FILENAMES}
+
+
+def _stats_file(source: str) -> Path:
+    return _STATS_DIR / _STATS_FILENAMES[source]
+
+
+def _empty() -> dict:
+    return {"total": 0, "events": [], "daily_totals": {}}
+
+
+def _load_raw(source: str) -> dict:
+    path = _stats_file(source)
+    if not path.exists():
+        return _empty()
     try:
-        data = json.loads(_STATS_FILE.read_text(encoding="utf-8"))
-        if "daily_totals" not in data:
-            data["daily_totals"] = {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.setdefault("daily_totals", {})
         return data
     except (json.JSONDecodeError, OSError):
-        return {"total": 0, "events": [], "daily_totals": {}}
+        return _empty()
 
 
 def _prune_events(events: list[str]) -> list[str]:
@@ -52,12 +69,13 @@ def _prune_events(events: list[str]) -> list[str]:
     return pruned
 
 
-def _write_raw(data: dict) -> None:
+def _write_raw(source: str, data: dict) -> None:
     _STATS_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = _STATS_FILE.with_suffix(".tmp")
+    path = _stats_file(source)
+    tmp = path.with_suffix(".tmp")
     try:
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(_STATS_FILE)
+        tmp.replace(path)
     except OSError as exc:
         get_logger().error("Erreur écriture click_stats : %s", exc)
         try:
@@ -66,90 +84,81 @@ def _write_raw(data: dict) -> None:
             pass
 
 
-def _ensure_total_cache() -> None:
-    """Charge le total depuis le disque si le cache est vide. Doit être appelé sous _lock."""
-    global _total_on_disk
-    if _total_on_disk is None:
-        _total_on_disk = _load_raw().get("total", 0)
-
-
-def _flush_locked(data: dict | None = None) -> None:
+def _flush_locked(source: str) -> None:
     """Flush le buffer vers le disque. Doit être appelé sous _lock."""
-    global _buffer_count, _buffer_events, _last_flush_time, _total_on_disk
-    if not _buffer_events and _buffer_count == 0:
+    state = _states[source]
+    count = len(state.events)
+    if count == 0:
         return
-    if data is None:
-        data = _load_raw()
-    new_total = data.get("total", 0) + _buffer_count
-    data["total"] = new_total
-    data["events"] = _prune_events(data.get("events", []) + _buffer_events)
+    data = _load_raw(source)
+    data["total"] = data.get("total", 0) + count
+    data["events"] = _prune_events(data.get("events", []) + state.events)
 
     # Mise à jour daily_totals — jamais purgé, source pour l'historique multi-année
     today_key = date.today().isoformat()
     daily = data.get("daily_totals", {})
-    daily[today_key] = daily.get(today_key, 0) + _buffer_count
+    daily[today_key] = daily.get(today_key, 0) + count
     data["daily_totals"] = daily
 
-    _write_raw(data)
-    _total_on_disk = new_total
-    _buffer_count = 0
-    _buffer_events = []
-    _last_flush_time = time.monotonic()
+    _write_raw(source, data)
+    state.total_on_disk = data["total"]
+    state.events = []
+    state.last_flush = time.monotonic()
 
 
-def increment() -> None:
-    """TODO: description de increment."""
-    global _buffer_count, _buffer_events
+def increment(source: str = DEFAULT_SOURCE) -> None:
+    """Enregistre un clic pour la source donnée."""
     with _lock:
-        ts = datetime.now().astimezone().isoformat()
-        _buffer_count += 1
-        _buffer_events.append(ts)
-        if _buffer_count >= _FLUSH_EVERY or (time.monotonic() - _last_flush_time) >= _FLUSH_INTERVAL:
-            _flush_locked()
+        state = _states[source]
+        state.events.append(datetime.now().astimezone().isoformat())
+        if (len(state.events) >= _FLUSH_EVERY
+                or (time.monotonic() - state.last_flush) >= _FLUSH_INTERVAL):
+            _flush_locked(source)
 
 
 def flush_buffer() -> None:
-    """Flush explicite — à appeler à l'arrêt du service."""
+    """Flush explicite de toutes les sources — à appeler à l'arrêt du service."""
     with _lock:
-        _flush_locked()
+        for source in _states:
+            _flush_locked(source)
 
 
-def get_total() -> int:
-    """TODO: description de get_total."""
+def get_total(source: str = DEFAULT_SOURCE) -> int:
+    """Nombre total de clics de la source."""
     with _lock:
-        _ensure_total_cache()
-        return _total_on_disk + _buffer_count
+        state = _states[source]
+        if state.total_on_disk is None:
+            state.total_on_disk = _load_raw(source).get("total", 0)
+        return state.total_on_disk + len(state.events)
 
 
-def reset() -> None:
-    """TODO: description de reset."""
-    global _buffer_count, _buffer_events, _total_on_disk
+def reset(source: str = DEFAULT_SOURCE) -> None:
+    """Remet à zéro les statistiques de la source."""
     with _lock:
-        _buffer_count = 0
-        _buffer_events = []
-        _total_on_disk = 0
-        _write_raw({"total": 0, "events": [], "daily_totals": {}})
+        state = _states[source]
+        state.events = []
+        state.total_on_disk = 0
+        _write_raw(source, _empty())
 
 
-def get_events() -> list[str]:
-    """TODO: description de get_events."""
+def get_events(source: str = DEFAULT_SOURCE) -> list[str]:
+    """Horodatages des clics (disque + buffer)."""
     with _lock:
-        data = _load_raw()
-        return data.get("events", []) + list(_buffer_events)
+        return _load_raw(source).get("events", []) + list(_states[source].events)
 
 
-def get_daily_totals() -> dict[str, int]:
+def get_daily_totals(source: str = DEFAULT_SOURCE) -> dict[str, int]:
     """Retourne le dict daily_totals depuis disque, avec le buffer du jour en cours inclus."""
     with _lock:
-        data = _load_raw()
-        daily = dict(data.get("daily_totals", {}))
-        if _buffer_count > 0:
+        daily = dict(_load_raw(source).get("daily_totals", {}))
+        pending = len(_states[source].events)
+        if pending:
             today_key = date.today().isoformat()
-            daily[today_key] = daily.get(today_key, 0) + _buffer_count
+            daily[today_key] = daily.get(today_key, 0) + pending
         return daily
 
 
-def aggregate_windowed(window: str) -> tuple[list[tuple[str, int]], dict]:
+def aggregate_windowed(window: str, source: str = DEFAULT_SOURCE) -> tuple[list[tuple[str, int]], dict]:
     """
     Agrège les clics sur une fenêtre temporelle précise.
 
@@ -168,7 +177,7 @@ def aggregate_windowed(window: str) -> tuple[list[tuple[str, int]], dict]:
     today = now.date()
 
     if window in ("today", "7d", "30d"):
-        events = get_events()
+        events = get_events(source)
         counts: dict[str, int] = defaultdict(int)
         day_counts: dict[str, int] = defaultdict(int)
 
@@ -208,7 +217,7 @@ def aggregate_windowed(window: str) -> tuple[list[tuple[str, int]], dict]:
             data = [(k, counts.get(k, 0)) for k in all_keys]
 
     else:
-        daily = get_daily_totals()
+        daily = get_daily_totals(source)
         counts = defaultdict(int)
         day_counts: dict[str, int] = defaultdict(int)
 
@@ -260,9 +269,9 @@ def aggregate_windowed(window: str) -> tuple[list[tuple[str, int]], dict]:
     return data, stats
 
 
-def aggregate(period: str) -> list[tuple[str, int]]:
+def aggregate(period: str, source: str = DEFAULT_SOURCE) -> list[tuple[str, int]]:
     """Compatibilité — préférer aggregate_windowed()."""
-    events = get_events()
+    events = get_events(source)
     counts: dict[str, int] = defaultdict(int)
 
     for ts in events:

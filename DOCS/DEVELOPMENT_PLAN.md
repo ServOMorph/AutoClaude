@@ -1,5 +1,7 @@
 # Plan de développement — AutoClaude v2.0
 
+> **Document historique** : il décrit le plan initial de la v2.0. L'état actuel est dans [ARCHITECTURE.md](ARCHITECTURE.md) et le [CHANGELOG](../CHANGELOG.md).
+
 > Transformation du script mono-fichier en application desktop moderne avec UI CustomTkinter, respectant la charte graphique SéréniaTech (mode sombre), avec gestion de la sécurité projet via CLAUDE.md.
 
 ---

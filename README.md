@@ -4,13 +4,20 @@
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Tests](https://github.com/ServOMorph/AutoClaude/actions/workflows/tests.yml/badge.svg)](https://github.com/ServOMorph/AutoClaude/actions/workflows/tests.yml)
 [![Lint](https://github.com/ServOMorph/AutoClaude/actions/workflows/lint.yml/badge.svg)](https://github.com/ServOMorph/AutoClaude/actions/workflows/lint.yml)
-[![Version](https://img.shields.io/badge/version-2.5.12-blue.svg)](https://github.com/ServOMorph/AutoClaude/releases)
+[![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)](https://github.com/ServOMorph/AutoClaude/releases)
 
-> **Conçu pour [Claude Code](https://claude.ai/code) dans VS Code** — donne plus d'autonomie à Claude Code en cliquant automatiquement sur les boutons de confirmation récurrents, sans interrompre le flux de travail de l'IA.
+> **Conçu pour [Claude Code](https://claude.ai/code) et [OpenCode](https://opencode.ai)** — donne plus d'autonomie à l'assistant en cliquant automatiquement sur ses boutons de confirmation, sans interrompre son flux de travail.
 
 Outil Python qui détecte et clique automatiquement sur un bouton récurrent à l'écran — avec une interface graphique CustomTkinter en mode sombre.
 
-Quand Claude Code travaille dans VS Code, il demande régulièrement une confirmation utilisateur (bouton "Continuer", "Approuver", etc.). AutoClaude surveille l'écran en arrière-plan et clique à ta place, permettant à Claude Code de tourner en continu sans surveillance constante.
+Pendant qu'il travaille, un assistant de code demande régulièrement une confirmation. AutoClaude surveille l'écran en arrière-plan et clique à ta place. Chaque outil s'active séparément, ou les deux en même temps :
+
+| Outil | Bouton cliqué | Image cible |
+|-------|---------------|-------------|
+| Claude Code | « Yes » | `assets/yes.png` |
+| OpenCode | « Toujours autoriser » | `assets/yes_opencode.png` |
+
+> ⚠️ « Toujours autoriser » accorde dans OpenCode une autorisation **durable**, plus large qu'une validation ponctuelle. N'active la cible OpenCode que si tu l'acceptes.
 
 > Développé par [SéréniaTech](https://serenia-tech.fr) · [GitHub](https://github.com/ServOMorph)
 
@@ -24,17 +31,15 @@ Quand Claude Code travaille dans VS Code, il demande régulièrement une confirm
 
 ## Fonctionnalités
 
-- Détection d'image par template matching (OpenCV + mss)
-- Support multi-moniteur
+- **Deux cibles** : Claude Code et OpenCode, activables indépendamment
+- Détection d'image par template matching (OpenCV + mss), multi-moniteur
 - Dégradation progressive : si une dépendance optionnelle manque, l'outil continue de fonctionner
-- Arrêt via Esc, fermeture fenêtre ou mouvement souris (mode auto-stop)
+- Arrêt via Esc ou fermeture de la fenêtre
 - Protection de projet Claude Code via injection dans `.claude/CLAUDE.md`
-- **Compteur de clics** avec historique persisté
-- **Analyses graphiques** : navigation temporelle (Récent / Tout), bandeau de statistiques (total, moyenne, record, jours actifs), graphes par Aujourd'hui/7j/30j/12m/Tout
-- **Indicateur flottant** : overlay always-on-top en bas à gauche de l'écran, cliquable pour activer/désactiver l'autoclick depuis n'importe quelle application
+- **Statistiques de clics par outil** : onglets Claude Code / OpenCode, périodes Aujourd'hui / 7 jours / 30 jours / 12 mois / Tout
+- **Indicateurs flottants** : une pastille par outil, toujours au premier plan, pour arrêter ou relancer depuis n'importe quelle application
 - **Badge modèle Claude** : overlay violet foncé attaché à une fenêtre VSCode, affiche le modèle actif (Haiku/Sonnet/Opus/Fable), suit la fenêtre et se masque avec elle, multi-badges, position et modèle persistés
 - Logs rotatifs (`~/.autoclaude/logs/`) et watchdog de stabilité pour une utilisation longue durée
-- Interface sombre SéréniaTech (CustomTkinter)
 - Paramètres persistés localement (`~/.autoclaude/settings.json`)
 
 ---
@@ -43,7 +48,7 @@ Quand Claude Code travaille dans VS Code, il demande régulièrement une confirm
 
 ### Option 1 : Télécharger l'exécutable (Windows)
 
-Télécharge `AutoClaude_v2.3.0.exe` depuis les [releases](https://github.com/ServOMorph/AutoClaude/releases) et double-clique pour lancer. Aucune dépendance Python requise.
+Télécharge `AutoClaude.exe` depuis la dernière [release](https://github.com/ServOMorph/AutoClaude/releases) et double-clique pour lancer. Aucune dépendance Python requise.
 
 ### Option 2 : Installation depuis le code source
 
@@ -97,22 +102,22 @@ python run.py
 ```
 
 L'interface permet de :
-1. **Activer / désactiver** l'autoclick via le bouton bleu/rouge
-2. **Sélectionner un dossier de projet** à protéger
-3. **Appliquer ou retirer** la protection Claude Code sur ce dossier
-4. **Compter les clics** — affichage en temps réel du nombre total, avec reset possible
-5. **Visualiser les analyses** — navigation par période, mode Récent/Tout, stats chiffrées
-6. **Afficher/masquer l'indicateur flottant** — overlay visible par-dessus toutes les applications
+1. **Activer / désactiver** chaque outil depuis sa carte (état et nombre de clics affichés)
+2. **Afficher/masquer les indicateurs flottants**
+3. **Choisir un dossier de projet** puis appliquer ou retirer la protection Claude Code
+4. **Consulter les statistiques** et remettre à zéro le compteur d'un outil
+5. **Créer un badge modèle**
 
-### Indicateur flottant
+### Indicateurs flottants
 
-Un petit indicateur apparaît en bas à gauche de l'écran, par-dessus toutes les fenêtres :
+Une pastille (« CL » pour Claude Code, « OC » pour OpenCode) apparaît quand tu actives un outil depuis la fenêtre. Contour coloré et point vert : actif. Grisée : arrêté. Chaque pastille se déplace par glisser-déposer et sa position est mémorisée.
 
-- 🟢 **Vert — CL OFF** : autoclick inactif
-- 🔴 **Rouge — CL ON** : autoclick actif
-
-Un clic sur l'indicateur active ou désactive l'autoclick directement, sans revenir à la fenêtre principale. L'affichage se contrôle via le switch **"Afficher l'indicateur flottant"** dans l'UI.
-
+| Action | Pastille | Autoclick |
+|--------|----------|-----------|
+| Activer dans la fenêtre | apparaît | actif |
+| Clic sur la pastille | reste affichée | bascule arrêté / actif |
+| Touche Esc | reste affichée, grisée | tout arrêté |
+| Désactiver dans la fenêtre | disparaît | arrêté |
 
 ### Badge modèle Claude
 
@@ -125,33 +130,35 @@ Le bouton **"Créer un badge modèle"** ouvre un dialogue de sélection : fenêt
 
 Plusieurs badges peuvent coexister (un par fenêtre VSCode). Fenêtre cible, position et modèle sont persistés dans `~/.autoclaude/settings.json` et restaurés au démarrage si la fenêtre existe encore.
 
-### Analyses
+### Statistiques
 
-La fenêtre d'analyses offre :
-- **5 périodes** : Aujourd'hui, 7 jours, 30 jours, 12 mois, Tout
-- **Mode Récent** (défaut) : fenêtre glissante — dernières 24h / 7 derniers jours / 30 derniers jours / 12 derniers mois
-- **Mode Tout** : historique complet avec navigation Précédent / Suivant (paginé par jour, mois ou année selon la période)
-- **Bandeau de stats** : total, moyenne par jour actif, record journalier, jours actifs
+- Un onglet par outil (**Claude Code**, **OpenCode**)
+- 5 périodes : Aujourd'hui, 7 jours, 30 jours, 12 mois, Tout
+- Bandeau : total, moyenne par jour actif, record, jours actifs
+- Remise à zéro de l'onglet affiché (second clic pour confirmer)
+
+Données dans `~/.autoclaude/click_stats.json` (Claude Code) et `click_stats_opencode.json` (OpenCode).
 
 ### Comportement après clic
 
-Une fois qu'AutoClaude détecte le bouton et clique dessus :
-1. La souris retourne à sa position d'origine (avant le clic)
-2. Le cooldown `COOLDOWN_DURATION` s'applique avant la prochaine détection
+1. La souris retourne à sa position d'origine
+2. Le délai `COOLDOWN_DURATION` s'applique avant la prochaine détection
 
-Cela évite que le curseur reste sur le bouton cliqué et prévient les faux positifs dus au survol persistant.
+Quand les deux outils sont actifs, captures et clics passent un par un.
 
 ### Arrêt
 
-- Touche **Esc** — arrête l'autoclick
-- **Fermeture de la fenêtre** — arrête proprement le thread
-- **Mouvement souris** — si le mode auto-stop est actif
+- Touche **Esc** — arrête les deux outils
+- **Fermeture de la fenêtre** — arrête proprement les threads
+- **Mouvement souris** — seulement si `auto_stop` est à `true` dans `~/.autoclaude/settings.json`
 
 ---
 
-## Image cible
+## Images cibles
 
-Par défaut, AutoClaude cherche `assets/yes.png`. Remplace ce fichier par un screenshot du bouton que tu veux automatiser (PNG, JPG ou BMP recommandé).
+La détection compare l'écran à une image du bouton. Elle dépend donc de son apparence exacte : **langue, thème, zoom ou mise à l'échelle différents peuvent l'empêcher**. Les images fournies correspondent à « Yes » (Claude Code) et « Toujours autoriser » (OpenCode en français).
+
+Depuis le code source, remplace `assets/yes.png` ou `assets/yes_opencode.png` par ta propre capture PNG, recadrée au plus près du bouton.
 
 ---
 
@@ -169,61 +176,38 @@ AutoClaude est conçu pour tourner en continu. Les logs sont disponibles dans `~
 
 ---
 
-## Configuration fine-tuning
+## Réglages fins
 
-Le fichier `config.py` à la racine du projet permet d'ajuster le comportement sans modifier le code :
+Dans `src/config/constants.py` (installation depuis le code source), communs aux deux outils :
 
-| Variable | Valeur | Description |
+| Variable | Défaut | Description |
 |----------|--------|-------------|
-| `DEBUG_COMPTEUR` | `True/False` | Affiche les cercles rouges de debug à chaque clic |
-| `COOLDOWN_DURATION` | `3.0-5.0` (sec) | Attente après chaque clic avant nouvelle détection (élevez si re-clics fantômes) |
-| `CONFIDENCE_THRESHOLD` | `0.85-0.95` | Sévérité de la détection d'image (élevez pour moins de faux positifs) |
-| `PRE_CLICK_DELAY` | `0.5-2.0` (sec) | Délai après détection avant de cliquer (élevez si bouton anime) |
-
-**Exemple :**
-```python
-# Pour éviter les faux positifs sur boutons bleus
-CONFIDENCE_THRESHOLD = 0.95
-
-# Pour boutons qui tardent à disparaître
-COOLDOWN_DURATION = 5.0
-
-# Pour debug visuel des clics
-DEBUG_COMPTEUR = True
-```
+| `CONFIDENCE_THRESHOLD` | `0.90` | Sévérité de la détection (augmenter pour moins de faux positifs) |
+| `COOLDOWN_DURATION` | `3.0` s | Attente après un clic avant nouvelle détection |
+| `PRE_CLICK_DELAY` | `1.0` s | Délai entre détection et clic |
+| `DEBUG_COMPTEUR` | `False` | Affiche un cercle rouge à chaque clic |
 
 ---
 
 ## Problèmes connus
 
-### Comptage des clics imprécis
-- **Symptôme** : Le compteur enregistre parfois plus ou moins de clics que prévu
-- **Cause potentielle** : Timing critique entre détection, clic et disparition du bouton
-- **Solution** : Ajustez dans `config.py` :
-  - Augmentez `COOLDOWN_DURATION` si clics doublés
-  - Augmentez `CONFIDENCE_THRESHOLD` pour strictitude accrue
-  - Augmentez `PRE_CLICK_DELAY` pour laisser le bouton stable avant clic
-- **Debug** : Activez `DEBUG_COMPTEUR = True` pour visualiser chaque clic via un cercle rouge
-
-### Faux positifs de détection (image)
-- **Symptôme** : Clics sur des éléments qui ne sont pas le bouton visé
-- **Cause** : Couleurs proches (bleu, gris) ou éléments UI similaires
-- **Solution** : Augmentez `CONFIDENCE_THRESHOLD` à 0.90-0.95 dans `config.py`
-
-### Le bouton n'est pas détecté
-- **Cause** : Confiance trop stricte, ou image cible différente sur l'écran
-- **Solution** : Baissez `CONFIDENCE_THRESHOLD` à 0.80-0.85, ou mettez à jour `assets/yes.png`
+| Symptôme | Piste |
+|----------|-------|
+| Le bouton n'est pas détecté | Refaire la capture (voir *Images cibles*) ou baisser `CONFIDENCE_THRESHOLD` vers 0.80-0.85 |
+| Clics sur un mauvais élément | Augmenter `CONFIDENCE_THRESHOLD` vers 0.95 |
+| Clics en double | Augmenter `COOLDOWN_DURATION` |
+| Clic avant que le bouton soit prêt | Augmenter `PRE_CLICK_DELAY` |
 
 ---
 
 ## Architecture
 
 ```
-src/core/       détection, clic, listener, service autoclick, logger, health monitor, window_tracker
-src/ui/         interface CustomTkinter + composants + dialogs + overlays (status, flash, badge modèle)
+src/core/       cibles, détection, clic, listener, service autoclick, statistiques, logger, health monitor, window_tracker
+src/ui/         interface CustomTkinter + composants + dialogs + overlays (indicateurs, flash, badge modèle)
 src/security/   ClaudeMdProtector
 src/config/     constantes et persistance JSON
-assets/         yes.png, Icone AutoClaude.png, Icone AutoClaude.ico, ui-screenshot.png
+assets/         yes.png, yes_opencode.png, icônes, ui-screenshot.png
 ```
 
 Voir [DOCS/ARCHITECTURE.md](DOCS/ARCHITECTURE.md) pour le détail des décisions techniques.
@@ -248,7 +232,7 @@ MIT — voir [LICENSE](LICENSE)
 Projet réalisé par ServOMorph avec ClaudeCode pour SérénIA Tech :
 https://serenia-tech.fr/
 
-Date : 5 août 2026 (v2.5.12)
+Date : 8 décembre 2026 (v2.6.0)
 
 ---
 

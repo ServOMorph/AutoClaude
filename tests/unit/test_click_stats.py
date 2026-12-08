@@ -21,22 +21,11 @@ def isolated_stats(tmp_path):
 
     fake_dir = tmp_path / "autoclaude"
     fake_dir.mkdir()
-    fake_file = fake_dir / "click_stats.json"
+    states = {source: cs._State() for source in cs._STATS_FILENAMES}
 
     with patch.object(cs, "_STATS_DIR", fake_dir), \
-         patch.object(cs, "_STATS_FILE", fake_file):
-
-        # Réinitialiser les globals du module pour isolation complète
-        cs._buffer_count = 0
-        cs._buffer_events = []
-        cs._total_on_disk = None
-
+         patch.object(cs, "_states", states):
         yield
-
-        # Nettoyage post-test
-        cs._buffer_count = 0
-        cs._buffer_events = []
-        cs._total_on_disk = None
 
 
 def test_import_module():
@@ -203,3 +192,30 @@ def test_full_workflow():
     # 4. Reset
     click_stats.reset()
     assert click_stats.get_total() == 0
+
+
+def test_sources_are_counted_separately():
+    """Les clics Claude et OpenCode ne se mélangent pas."""
+    from src.core import click_stats
+
+    click_stats.increment("claude")
+    click_stats.increment("opencode")
+    click_stats.increment("opencode")
+    click_stats.flush_buffer()
+
+    assert click_stats.get_total("claude") == 1
+    assert click_stats.get_total("opencode") == 2
+    assert click_stats.aggregate_windowed("today", "opencode")[1]["total"] == 2
+    assert click_stats._stats_file("claude").name == "click_stats.json"
+
+
+def test_reset_only_touches_its_source():
+    """reset("opencode") laisse l'historique Claude intact."""
+    from src.core import click_stats
+
+    click_stats.increment("claude")
+    click_stats.increment("opencode")
+    click_stats.reset("opencode")
+
+    assert click_stats.get_total("claude") == 1
+    assert click_stats.get_total("opencode") == 0

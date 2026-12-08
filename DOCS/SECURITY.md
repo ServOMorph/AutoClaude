@@ -1,5 +1,9 @@
 # Sécurité AutoClaude — ClaudeMdProtector
 
+## Portée
+
+La protection vise **Claude Code uniquement**. AutoClaude n'applique aucune restriction à OpenCode, alors même qu'il peut cliquer pour lui sur « Toujours autoriser », qui accorde une autorisation durable.
+
 ## Objectif
 
 `ClaudeMdProtector` injecte un bloc de restrictions dans le fichier `.claude/CLAUDE.md` d'un projet cible. Ce fichier est lu par Claude Code au démarrage d'une session — le bloc injecté contraint ainsi le comportement de l'IA au périmètre du projet.

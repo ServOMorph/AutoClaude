@@ -1,5 +1,6 @@
 import customtkinter as ctk
 from src.config import settings
+from src.ui import theme
 
 class OverlayToggle(ctk.CTkFrame):
     """Sélecteur pour afficher ou masquer l'overlay."""
@@ -13,10 +14,10 @@ class OverlayToggle(ctk.CTkFrame):
 
         self._switch = ctk.CTkSwitch(
             self,
-            text="Afficher l'indicateur flottant",
+            text="Indicateurs flottants",
             variable=self._var,
             command=self._handle_change,
-            font=ctk.CTkFont(size=12),
+            font=theme.font(12),
         )
         self._switch.pack()
 

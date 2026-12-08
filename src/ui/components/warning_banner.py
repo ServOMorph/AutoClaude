@@ -1,29 +1,14 @@
-"""TODO: description du module."""
+"""Bandeau d'avertissement."""
 
 import customtkinter as ctk
 from src.ui import theme
 
 
 class WarningBanner(ctk.CTkFrame):
-    """TODO: description de WarningBanner."""
+    """Message de prudence sur fond ambré."""
     def __init__(self, master, text: str, **kwargs):
-        """TODO: description de __init__."""
-        super().__init__(
-            master,
-            fg_color="#2d1f0a",
-            border_color=theme.PALETTE["warning"],
-            border_width=0,
-            corner_radius=8,
-            **kwargs,
-        )
-        # Bordure gauche simulée avec un frame coloré
-        border = ctk.CTkFrame(self, width=4, fg_color=theme.PALETTE["warning"], corner_radius=0)
-        border.pack(side="left", fill="y")
-
+        super().__init__(master, fg_color="#2A2113", corner_radius=10, **kwargs)
         ctk.CTkLabel(
-            self, text=text,
-            font=ctk.CTkFont(family=theme._font(), size=14),
-            text_color=theme.PALETTE["warning"],
-            wraplength=440,
-            justify="left",
-        ).pack(side="left", padx=12, pady=10)
+            self, text=text, font=theme.font(12), text_color=theme.PALETTE["warning"],
+            wraplength=410, justify="left",
+        ).pack(anchor="w", padx=12, pady=8)

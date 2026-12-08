@@ -2,20 +2,19 @@
 
 import gc
 import queue
-import webbrowser
 import customtkinter as ctk
-from src.config.constants import APP_NAME, VERSION, WINDOW_WIDTH, WINDOW_HEIGHT, ASSET_LOGO_ICO, ASSET_YES_PNG, URL_GITHUB, DEBUG_COMPTEUR
+from src.config.constants import APP_NAME, VERSION, WINDOW_WIDTH, WINDOW_HEIGHT, ASSET_LOGO_ICO, DEBUG_COMPTEUR
 from src.config import settings
 from src.core.autoclick_service import AutoclickService
+from src.core.targets import TARGETS
 from src.core import health_monitor
 from src.core.logger import get_logger
 from src.ui import theme
 from src.ui.components.header import Header
 from src.ui.components.warning_banner import WarningBanner
-from src.ui.components.activate_button import ActivateButton
+from src.ui.components.target_card import TargetCard
 from src.ui.components.protection_button import ProtectionButton
 from src.ui.components.footer import Footer
-from src.ui.components.click_counter import ClickCounter
 from src.ui.components.overlay_toggle import OverlayToggle
 from src.core import click_stats
 from src.ui.overlays.status_overlay import StatusOverlay
@@ -25,6 +24,8 @@ from src.ui.dialogs.analytics_window import AnalyticsWindow
 from src.ui.dialogs.model_badge_picker import pick_model_badge_target
 from src.ui.overlays.model_badge import ModelBadge
 from src.core.window_tracker import list_vscode_windows
+
+_OVERLAY_POSITION_KEYS = {"claude": "overlay", "opencode": "overlay_opencode"}
 
 
 class AutoClaudeApp(ctk.CTk):
@@ -52,21 +53,28 @@ class AutoClaudeApp(ctk.CTk):
         except Exception:
             pass
 
-        self._service: AutoclickService | None = None
+        self._services: dict[str, AutoclickService] = {}
         self._project_path: str = ""
         self._ui_queue: queue.Queue = queue.Queue()
+        # Cibles activées depuis la fenêtre : leur indicateur reste affiché, actif ou non.
+        self._pinned: set[str] = set()
 
         self._build_ui()
-        self.bind("<Escape>", lambda _: self._stop_service())
+        self.bind("<Escape>", lambda _: self._stop_all())
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        self._overlay = StatusOverlay(self, on_toggle=self._activate_btn._toggle)
-        self._overlay.set_click_count(click_stats.get_total())
-
-        if settings.get("overlay_enabled"):
-            self._overlay.deiconify()
-        else:
-            self._overlay.withdraw()
+        self._overlays: dict[str, StatusOverlay] = {}
+        for index, (key, target) in enumerate(TARGETS.items()):
+            self._overlays[key] = StatusOverlay(
+                self,
+                on_toggle=lambda k=key: self._toggle_target(k),
+                short=target.short,
+                position_key=_OVERLAY_POSITION_KEYS[key],
+                stack_index=index,
+                color=target.color,
+            )
+            self._refresh_click_ui(key)
+        self._on_overlay_toggle(settings.get("overlay_enabled"))
 
         self._flash: FlashIndicator | None = None
 
@@ -86,130 +94,53 @@ class AutoClaudeApp(ctk.CTk):
         )
 
     def _build_ui(self):
-        """TODO: description de _build_ui."""
-        self.grid_rowconfigure(0, weight=0)
-        self.grid_columnconfigure(0, weight=1)
+        """Construit la fenêtre : automatisation, protection, outils."""
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.pack(fill="both", expand=True, padx=20, pady=16)
 
-        Header(self).pack(fill="x", padx=20, pady=(12, 8))
-
+        Footer(body, on_quit=self._on_close).pack(fill="x", side="bottom")
+        Header(body).pack(fill="x", pady=(0, 12))
         WarningBanner(
-            self,
-            text=(
-                "• AutoClaude clique automatiquement sur les YES de ClaudeCode (VSCode)\n\n"
-                "• ⚠️ À utiliser avec beaucoup de prudence — augmente l'autonomie de ClaudeCode\n\n"
-                "• 🔒 Sécurité : protégez votre projet en le sélectionnant et en cliquant "
-                "\"Protéger\" — restrictions périmètre injectées automatiquement dans .claude/CLAUDE.md du projet"
-            ),
-        ).pack(fill="x", padx=20, pady=(0, 16))
+            body,
+            text="⚠ Les confirmations sont validées sans relecture : cela augmente "
+                 "l'autonomie de l'assistant. À utiliser avec prudence.",
+        ).pack(fill="x")
 
-        ctk.CTkButton(
-            self,
-            text="📁  Choisir dossier projet",
-            font=ctk.CTkFont(family=theme._font(), size=18, weight="bold"),
-            fg_color=theme.PALETTE["bg_secondary"],
-            hover_color=theme.PALETTE["border"],
-            text_color=theme.PALETTE["text"],
-            border_color=theme.PALETTE["border"],
-            border_width=1,
-            corner_radius=8,
-            width=360,
-            height=38,
-            command=self._pick_folder,
-        ).pack(pady=(0, 4))
+        self._section(body, "AUTOMATISATION")
+        self._cards: dict[str, TargetCard] = {}
+        for key, target in TARGETS.items():
+            card = TargetCard(body, target, on_toggle=lambda k=key: self._toggle_from_window(k))
+            card.pack(fill="x", pady=(0, 8))
+            self._cards[key] = card
 
+        options = ctk.CTkFrame(body, fg_color="transparent")
+        options.pack(fill="x")
+        OverlayToggle(options, on_change=self._on_overlay_toggle).pack(side="left")
+        ctk.CTkLabel(options, text="ESC : tout désactiver", font=theme.font(11),
+                     text_color=theme.PALETTE["text_muted"]).pack(side="right")
+
+        self._section(body, "PROTECTION DU PROJET")
+        theme.secondary_button(body, "📁  Choisir le dossier projet", self._pick_folder).pack(fill="x")
         self._folder_label = ctk.CTkLabel(
-            self, text="Aucun dossier sélectionné",
-            font=ctk.CTkFont(size=18),
-            text_color=theme.PALETTE["text_muted"],
-            wraplength=360,
+            body, text="Aucun dossier sélectionné", font=theme.font(12),
+            text_color=theme.PALETTE["text_muted"], wraplength=420,
         )
-        self._folder_label.pack(pady=(0, 12))
+        self._folder_label.pack(pady=2)
+        self._protection_btn = ProtectionButton(body)
+        self._protection_btn.pack(fill="x")
 
-        self._protection_btn = ProtectionButton(self, button_width=360)
-        self._protection_btn.pack(pady=(0, 8))
+        self._section(body, "OUTILS")
+        tools = ctk.CTkFrame(body, fg_color="transparent")
+        tools.pack(fill="x")
+        tools.grid_columnconfigure((0, 1), weight=1, uniform="tools")
+        theme.secondary_button(tools, "📊  Statistiques", self._open_analytics).grid(
+            row=0, column=0, sticky="ew", padx=(0, 4))
+        theme.secondary_button(tools, "🏷️  Badge modèle", self._create_model_badge).grid(
+            row=0, column=1, sticky="ew", padx=(4, 0))
 
-        center_frame = ctk.CTkFrame(self, fg_color="transparent")
-        center_frame.pack(pady=(0, 4))
-
-        self._activate_btn = ActivateButton(center_frame, on_toggle=self._on_toggle)
-        self._activate_btn.pack()
-
-        ctk.CTkLabel(
-            self, text="Appuyer sur ESC pour désactiver",
-            font=ctk.CTkFont(size=11),
-            text_color=theme.PALETTE["text_muted"],
-        ).pack(pady=(0, 4))
-
-        OverlayToggle(self, on_change=self._on_overlay_toggle).pack(pady=(0, 12))
-
-        ctk.CTkButton(
-            self,
-            text="🏷️  Créer un badge modèle",
-            font=theme.font_body(),
-            fg_color=theme.PALETTE["bg_secondary"],
-            hover_color=theme.PALETTE["border"],
-            text_color=theme.PALETTE["text"],
-            border_color=theme.PALETTE["border"],
-            border_width=1,
-            corner_radius=8,
-            width=360,
-            height=38,
-            command=self._create_model_badge,
-        ).pack(pady=(0, 12))
-
-        row = ctk.CTkFrame(self, fg_color="transparent")
-        row.pack(pady=(0, 16))
-
-        self._click_counter = ClickCounter(row, width=170)
-        self._click_counter.pack(side="left", padx=(0, 4))
-
-        ctk.CTkButton(
-            row,
-            text="📊  Graphiques",
-            font=theme.font_body(),
-            fg_color=theme.PALETTE["bg_secondary"],
-            hover_color=theme.PALETTE["border"],
-            text_color=theme.PALETTE["text"],
-            border_color=theme.PALETTE["border"],
-            border_width=1,
-            corner_radius=8,
-            width=170,
-            height=38,
-            command=self._open_analytics,
-        ).pack(side="right", padx=(4, 0))
-
-        quit_btn = ctk.CTkButton(
-            self,
-            text="Quitter",
-            font=ctk.CTkFont(family=theme._font(), size=27, weight="bold"),
-            fg_color="#1A202C",
-            hover_color="#2d3748",
-            text_color="#DB775B",
-            corner_radius=8,
-            width=240,
-            height=50,
-            command=self._on_close,
-        )
-        quit_btn.pack(pady=(0, 12))
-
-        ctk.CTkLabel(
-            self,
-            text="Pour les mises à jour suivez le repo :",
-            font=ctk.CTkFont(size=12),
-            text_color=theme.PALETTE["text_muted"],
-        ).pack(pady=(0, 4))
-
-        github_link = ctk.CTkLabel(
-            self,
-            text=URL_GITHUB,
-            font=ctk.CTkFont(size=16, weight="bold", underline=True),
-            text_color=theme.PALETTE["primary"],
-            cursor="hand2"
-        )
-        github_link.pack(pady=(0, 12))
-        github_link.bind("<Button-1>", lambda _: webbrowser.open(URL_GITHUB))
-
-        Footer(self).pack(fill="x", padx=20, pady=(0, 20), side="bottom")
+    def _section(self, master, title: str):
+        ctk.CTkLabel(master, text=title, font=theme.font(11, "bold"), height=16, anchor="w",
+                     text_color=theme.PALETTE["text_muted"]).pack(fill="x", pady=(16, 6))
 
     def _poll_ui_queue(self):
         try:
@@ -234,34 +165,47 @@ class AutoClaudeApp(ctk.CTk):
             self._log.info("gc.collect() (thread principal) : %d objets collectés", collected)
         self.after(60_000, self._schedule_gc)
 
-    def _on_toggle(self, active: bool):
-        """TODO: description de _on_toggle."""
-        if active:
-            self._start_service()
-        else:
-            self._stop_service()
-        self._overlay.set_active(active)
+    def _toggle_from_window(self, key: str):
+        """Bouton de la fenêtre : désactiver ici retire aussi l'indicateur flottant."""
+        if key in self._services:
+            self._pinned.discard(key)
+        self._toggle_target(key)
 
-    def _start_service(self):
-        """TODO: description de _start_service."""
-        image_path = str(ASSET_YES_PNG)
-        interval = settings.get("interval")
-        auto_stop = settings.get("auto_stop")
-        self._service = AutoclickService(
-            image_path=image_path,
-            interval=interval,
-            auto_stop=auto_stop,
+    def _toggle_target(self, key: str):
+        """Bascule la surveillance (clic sur l'indicateur : celui-ci reste affiché)."""
+        if key in self._services:
+            self._stop_service(key)
+        else:
+            self._start_service(key)
+
+    def _start_service(self, key: str):
+        """Démarre la surveillance d'une cible."""
+        target = TARGETS[key]
+        if not target.image_path.exists():
+            self._log.error("Capture introuvable pour %s : %s", key, target.image_path)
+            self._cards[key].show_error(f"Capture manquante : {target.image_path.name}")
+            return
+        service = AutoclickService(
+            image_path=str(target.image_path),
+            interval=settings.get("interval"),
+            auto_stop=settings.get("auto_stop"),
+            source=key,
             on_click=self._on_autoclick,
-            on_stop=self._on_service_stopped,
+            on_counted=lambda: self._ui_queue.put(lambda: self._refresh_click_ui(key)),
+            on_stop=lambda: self._on_service_stopped(key, service),
         )
-        self._service.start()
+        self._services[key] = service
+        self._pinned.add(key)
+        service.start()
+        self._set_active_ui(key, True)
+
+    def _set_active_ui(self, key: str, active: bool):
+        self._cards[key].set_active(active)
+        self._overlays[key].set_active(active)
+        self._sync_overlay(key)
 
     def _on_autoclick(self, x: int, y: int):
-        self._ui_queue.put(lambda: self._on_click_main(x, y))
-
-    def _on_click_main(self, x: int, y: int):
-        self._flash_indicator(x, y)
-        self._refresh_click_ui()
+        self._ui_queue.put(lambda: self._flash_indicator(x, y))
 
     def _flash_indicator(self, x: int, y: int):
         """Cercle rouge temporaire à la position du clic — debug visuel.
@@ -275,31 +219,37 @@ class AutoClaudeApp(ctk.CTk):
             self._flash = FlashIndicator(self)
         self._flash.flash(x, y)
 
-    def _refresh_click_ui(self):
-        total = click_stats.get_total()
-        self._overlay.set_click_count(total)
-        self._click_counter.refresh()
+    def _refresh_click_ui(self, key: str):
+        total = click_stats.get_total(key)
+        self._overlays[key].set_click_count(total)
+        self._cards[key].set_click_count(total)
 
-    def _stop_service(self):
-        """TODO: description de _stop_service."""
-        if self._service:
-            self._service.stop()
-            self._service = None
-        self._activate_btn.set_active(False)
-        self._overlay.set_active(False)
+    def _stop_service(self, key: str):
+        """Arrête la surveillance d'une cible."""
+        service = self._services.pop(key, None)
+        if service:
+            service.stop()
+        self._set_active_ui(key, False)
 
-    def _on_service_stopped(self):
-        """TODO: description de _on_service_stopped."""
-        self._ui_queue.put(lambda: (
-            self._activate_btn.set_active(False),
-            self._overlay.set_active(False),
-        ))
+    def _stop_all(self):
+        for key in list(self._services):
+            self._stop_service(key)
+
+    def _on_service_stopped(self, key: str, service: AutoclickService):
+        """Appelé depuis le thread worker : tout passe par la file UI."""
+        def apply():
+            # Un ancien worker qui se termine ne doit pas éteindre le service relancé.
+            if self._services.get(key) is service:
+                self._stop_service(key)
+        self._ui_queue.put(apply)
 
     def _on_overlay_toggle(self, enabled: bool):
-        if enabled:
-            self._overlay.deiconify()
-        else:
-            self._overlay.withdraw()
+        for key in self._overlays:
+            self._sync_overlay(key)
+
+    def _sync_overlay(self, key: str):
+        """Indicateur visible si la cible a été activée depuis la fenêtre et l'option cochée."""
+        self._overlays[key].set_visible(key in self._pinned and settings.get("overlay_enabled"))
 
     def _pick_folder(self):
         """TODO: description de _pick_folder."""
@@ -311,7 +261,7 @@ class AutoClaudeApp(ctk.CTk):
 
     def _open_analytics(self):
         """TODO: description de _open_analytics."""
-        AnalyticsWindow(self)
+        AnalyticsWindow(self, on_reset=self._refresh_click_ui)
 
     def _create_model_badge(self):
         """Ouvre le dialogue de sélection puis crée le badge modèle correspondant."""
@@ -359,12 +309,13 @@ class AutoClaudeApp(ctk.CTk):
 
     def _on_close(self):
         """TODO: description de _on_close."""
-        self._stop_service()
+        self._stop_all()
         health_monitor.stop()
-        try:
-            self._overlay.destroy()
-        except Exception:
-            pass
+        for overlay in self._overlays.values():
+            try:
+                overlay.destroy()
+            except Exception:
+                pass
         if self._flash is not None:
             try:
                 self._flash.destroy()

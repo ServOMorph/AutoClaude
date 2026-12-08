@@ -30,6 +30,15 @@ body:
     attributes:
       label: Comportement observé
       description: Que s'est-il passé en réalité ?
+  - type: dropdown
+    id: target
+    attributes:
+      label: Outil concerné
+      options:
+        - Claude Code
+        - OpenCode
+        - Les deux
+        - Sans rapport
   - type: input
     id: version
     attributes:

@@ -4,6 +4,26 @@ Toutes les modifications notables de **AutoClaude** sont documentées dans ce fi
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [2.6.0] — 2026-12-08
+
+### Ajouté
+
+- **Prise en charge d'OpenCode** — seconde cible d'autoclick (bouton « Toujours autoriser », `assets/yes_opencode.png`), activable seule ou en même temps que Claude Code. Un verrou partagé sérialise capture d'écran et clic entre les deux.
+- **Indicateur flottant OpenCode** (« OC »), en plus de celui de Claude Code (« CL »).
+- **Statistiques par outil** — journal distinct (`click_stats_opencode.json`), un onglet par outil dans la fenêtre d'analyse. L'historique Claude existant est conservé tel quel.
+
+### Modifié
+
+- **Interface refondue** — fenêtre compacte (480×700), une carte par outil avec état et compteur, sections Automatisation / Protection / Outils, nouvelle palette.
+- **Indicateurs flottants** — pastilles arrondies discrètes. Elles apparaissent à l'activation depuis la fenêtre, restent affichées (grisées) quand on arrête par un clic dessus ou par Esc, et disparaissent avec le bouton Désactiver de la fenêtre.
+- **Remise à zéro des compteurs** — déplacée dans la fenêtre d'analyse, limitée à l'onglet affiché, avec confirmation par second clic.
+
+### Corrigé
+
+- Le bouton « Fermer » de la fenêtre d'analyse était ajouté une nouvelle fois à chaque changement de période.
+- Désactiver pendant le délai précédant un clic annule désormais ce clic.
+- Version de `pyproject.toml` réalignée sur celle de l'application.
+
 ## [2.5.12] — 2026-08-05
 
 ### Corrigé

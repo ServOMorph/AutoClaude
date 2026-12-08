@@ -14,6 +14,8 @@ _DEFAULTS = {
     "overlay_enabled": True,
     "overlay_x": None,
     "overlay_y": None,
+    "overlay_opencode_x": None,
+    "overlay_opencode_y": None,
     "model_badges": [],
 }
 

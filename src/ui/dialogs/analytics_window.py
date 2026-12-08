@@ -7,6 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from PIL import Image
 from src.core import click_stats
+from src.core.targets import TARGETS
 from src.ui import theme
 
 _WINDOWS = {
@@ -19,15 +20,20 @@ _WINDOWS = {
 
 _W, _H = 640, 300
 
+_TABS = {t.label: key for key, t in TARGETS.items()}
+
 
 class AnalyticsWindow(ctk.CTkToplevel):
     """TODO: description de AnalyticsWindow."""
-    def __init__(self, master, **kwargs):
-        """TODO: description de __init__."""
+    def __init__(self, master, on_reset: callable = None, **kwargs):
+        """Un onglet par cible ; on_reset(source) est appelé après une remise à zéro."""
         super().__init__(master, **kwargs)
+        self._on_reset = on_reset
+        self._source = next(iter(TARGETS))
+        self._reset_armed = False
         self.withdraw()
         self.title("Analyses — Clics AutoClaude")
-        self.geometry("720x580")
+        self.geometry("720x600")
         self.resizable(False, False)
         self.configure(fg_color=theme.PALETTE["bg"])
         self._current_window = "today"
@@ -55,14 +61,30 @@ class AnalyticsWindow(ctk.CTkToplevel):
             text_color=theme.PALETTE["text"],
         ).pack(pady=(16, 8))
 
+        self._tabs = ctk.CTkSegmentedButton(
+            self,
+            values=list(_TABS),
+            command=self._on_source_change,
+            font=theme.font(15, "bold"),
+            height=36,
+            fg_color=theme.PALETTE["bg_secondary"],
+            selected_color=TARGETS[self._source].color,
+            selected_hover_color=TARGETS[self._source].color,
+            unselected_color=theme.PALETTE["bg_secondary"],
+            unselected_hover_color=theme.PALETTE["hover"],
+            text_color=theme.PALETTE["text"],
+        )
+        self._tabs.pack(pady=(0, 10))
+        self._tabs.set(TARGETS[self._source].label)
+
         seg = ctk.CTkSegmentedButton(
             self,
             values=list(_WINDOWS.keys()),
             command=self._on_window_change,
             font=ctk.CTkFont(family="Segoe UI", size=15),
             fg_color=theme.PALETTE["bg_secondary"],
-            selected_color=theme.PALETTE["primary"],
-            selected_hover_color=theme.PALETTE["primary"],
+            selected_color=theme.PALETTE["hover"],
+            selected_hover_color=theme.PALETTE["hover"],
             unselected_color=theme.PALETTE["bg_secondary"],
             unselected_hover_color=theme.PALETTE["border"],
             text_color=theme.PALETTE["text"],
@@ -103,27 +125,61 @@ class AnalyticsWindow(ctk.CTkToplevel):
                 col,
                 text=default,
                 font=ctk.CTkFont(family="Segoe UI", size=20, weight="bold"),
-                text_color=theme.PALETTE["primary"],
+                text_color=theme.PALETTE["text"],
             )
             val_lbl.pack()
             self._stat_labels[key] = val_lbl
+
+        actions = ctk.CTkFrame(self, fg_color="transparent")
+        actions.pack(fill="x", padx=20, pady=(0, 16))
+        self._reset_btn = theme.secondary_button(
+            actions, "", self._on_reset_click, width=260)
+        self._reset_btn.pack(side="left")
+        theme.secondary_button(actions, "Fermer", self._on_close, width=120).pack(side="right")
+        self._disarm_reset()
 
     def _on_window_change(self, label: str):
         """TODO: description de _on_window_change."""
         self._current_window = _WINDOWS[label]
         self._draw(self._current_window)
 
+    def _on_source_change(self, label: str):
+        self._source = _TABS[label]
+        color = TARGETS[self._source].color
+        self._tabs.configure(selected_color=color, selected_hover_color=color)
+        self._disarm_reset()
+        self._draw(self._current_window)
+
+    def _disarm_reset(self):
+        self._reset_armed = False
+        self._reset_btn.configure(
+            text=f"Remettre {TARGETS[self._source].label} à zéro",
+            text_color=theme.PALETTE["text_muted"])
+
+    def _on_reset_click(self):
+        """Premier clic : demande confirmation. Second clic : efface l'onglet courant."""
+        if not self._reset_armed:
+            self._reset_armed = True
+            self._reset_btn.configure(text="Cliquer à nouveau pour effacer",
+                                      text_color=theme.PALETTE["danger"])
+            return
+        click_stats.reset(self._source)
+        self._disarm_reset()
+        self._draw(self._current_window)
+        if self._on_reset:
+            self._on_reset(self._source)
+
     def _draw(self, window: str):
         """TODO: description de _draw."""
         if self._img_label is None:
             return
 
-        data, stats = click_stats.aggregate_windowed(window)
+        data, stats = click_stats.aggregate_windowed(window, self._source)
         labels = [d[0] for d in data]
         values = [d[1] for d in data]
 
         bg      = theme.PALETTE["bg_secondary"]
-        primary = theme.PALETTE["primary"]
+        primary = TARGETS[self._source].color
         text_c  = theme.PALETTE["text"]
         muted   = theme.PALETTE["text_muted"]
 
@@ -184,21 +240,6 @@ class AnalyticsWindow(ctk.CTkToplevel):
         self._stat_labels["avg_per_active_day"].configure(text=f"{avg:.1f}")
         self._stat_labels["record"].configure(text=str(stats["record"]))
         self._stat_labels["active_days"].configure(text=str(stats["active_days"]))
-
-        ctk.CTkButton(
-            self,
-            text="Fermer",
-            font=ctk.CTkFont(family="Segoe UI", size=14),
-            fg_color=theme.PALETTE["bg_secondary"],
-            hover_color=theme.PALETTE["border"],
-            text_color=theme.PALETTE["text"],
-            border_color=theme.PALETTE["border"],
-            border_width=1,
-            corner_radius=8,
-            width=120,
-            height=34,
-            command=self._on_close,
-        ).pack(pady=(0, 16))
 
     def _on_close(self):
         """Fermeture propre : libérer la figure courante et détruire la fenêtre."""

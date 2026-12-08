@@ -10,6 +10,10 @@ from src.core.logger import get_logger
 
 _MAX_RESTARTS = 3
 
+# Partagé entre toutes les instances : une seule capture d'écran et un seul clic
+# à la fois quand plusieurs cibles sont actives (GDI et souris ne se partagent pas).
+_ACTION_LOCK = threading.Lock()
+
 
 class AutoclickService:
     """TODO: description de AutoclickService."""
@@ -20,6 +24,8 @@ class AutoclickService:
         auto_stop: bool = False,
         on_click: callable = None,
         on_stop: callable = None,
+        source: str = "claude",
+        on_counted: callable = None,
     ):
         """TODO: description de __init__."""
         self._image_path = image_path
@@ -27,6 +33,8 @@ class AutoclickService:
         self._auto_stop = auto_stop
         self._on_click = on_click
         self._on_stop = on_stop
+        self._source = source
+        self._on_counted = on_counted
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._listener: InputListener | None = None
@@ -41,16 +49,17 @@ class AutoclickService:
         self._stop_event.clear()
         self._listener = InputListener(self._stop_event, self._auto_stop)
         self._listener.start()
-        self._thread = threading.Thread(target=self._run_with_restart, daemon=True, name="AutoclickWorker")
+        self._thread = threading.Thread(target=self._run_with_restart, daemon=True, name=f"AutoclickWorker-{self._source}")
         self._thread.start()
-        self._log.info("AutoclickService démarré (image=%s, interval=%.2fs)", self._image_path, self._interval)
+        self._log.info("AutoclickService %s démarré (image=%s, interval=%.2fs)",
+                       self._source, self._image_path, self._interval)
 
     def stop(self):
         """TODO: description de stop."""
         self._stop_event.set()
         if self._listener:
             self._listener.stop()
-        self._log.info("AutoclickService arrêté (signal envoyé)")
+        self._log.info("AutoclickService %s arrêté (signal envoyé)", self._source)
 
     def is_running(self) -> bool:
         """TODO: description de is_running."""
@@ -89,17 +98,27 @@ class AutoclickService:
                 time.sleep(self._interval)
                 continue
 
-            coords = detector.locate(self._image_path)
-            if coords:
-                x, y = coords
-                if self._on_click:
-                    self._on_click(x, y)  # Afficher le cercle AVANT le clic pour debug
-                time.sleep(PRE_CLICK_DELAY)  # Attendre que le bouton soit stable avant de cliquer
-                if clicker.click_and_return(x, y):
-                    self._last_click_time = time.time()
-                    click_stats.increment()
-                    time.sleep(2.0)  # laisser le bouton disparaître + Claude Code traiter
-                else:
-                    time.sleep(self._interval)
+            if self._scan_and_click():
+                time.sleep(2.0)  # laisser le bouton disparaître + l'assistant traiter
             else:
                 time.sleep(self._interval)
+
+    def _scan_and_click(self) -> bool:
+        """Cherche le bouton et clique dessus. Retourne True si un clic a eu lieu."""
+        with _ACTION_LOCK:
+            if self._stop_event.is_set():
+                return False
+            coords = detector.locate(self._image_path)
+            if not coords:
+                return False
+            x, y = coords
+            if self._on_click:
+                self._on_click(x, y)  # Afficher le cercle AVANT le clic pour debug
+            time.sleep(PRE_CLICK_DELAY)  # Attendre que le bouton soit stable avant de cliquer
+            if self._stop_event.is_set() or not clicker.click_and_return(x, y):
+                return False
+        self._last_click_time = time.time()
+        click_stats.increment(self._source)
+        if self._on_counted:
+            self._on_counted()
+        return True

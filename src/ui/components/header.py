@@ -1,27 +1,30 @@
-"""TODO: description du module."""
+"""En-tête compact : logo, nom et version."""
 
 import customtkinter as ctk
 from PIL import Image
-from src.config.constants import ASSET_LOGO_PNG, APP_NAME
+from src.config.constants import ASSET_LOGO_PNG, APP_NAME, VERSION
 from src.ui import theme
 
 
 class Header(ctk.CTkFrame):
-    """TODO: description de Header."""
+    """Bandeau de titre."""
     def __init__(self, master, **kwargs):
-        """TODO: description de __init__."""
-        super().__init__(master, fg_color=theme.PALETTE["bg_secondary"], corner_radius=12, **kwargs)
+        super().__init__(master, fg_color="transparent", **kwargs)
 
         try:
-            img = Image.open(ASSET_LOGO_PNG)
-            self._logo_img = ctk.CTkImage(img, size=(80, 80))
-            logo_label = ctk.CTkLabel(self, image=self._logo_img, text="")
-            logo_label.pack(pady=(12, 4))
+            self._logo_img = ctk.CTkImage(Image.open(ASSET_LOGO_PNG), size=(44, 44))
+            ctk.CTkLabel(self, image=self._logo_img, text="").pack(side="left", padx=(0, 12))
         except Exception:
             pass
 
-        ctk.CTkLabel(
-            self, text=APP_NAME,
-            font=theme.font_title(),
-            text_color="#DB7759",
-        ).pack(pady=(0, 12))
+        titles = ctk.CTkFrame(self, fg_color="transparent")
+        titles.pack(side="left")
+        ctk.CTkLabel(titles, text=APP_NAME, font=theme.font(24, "bold"), height=28,
+                     text_color=theme.PALETTE["text"]).pack(anchor="w")
+        ctk.CTkLabel(titles, text="Validation automatique des confirmations",
+                     font=theme.font(12), height=16,
+                     text_color=theme.PALETTE["text_muted"]).pack(anchor="w")
+
+        ctk.CTkLabel(self, text=f"v{VERSION}", font=theme.font(11),
+                     fg_color=theme.PALETTE["bg_secondary"], corner_radius=8, width=56,
+                     text_color=theme.PALETTE["text_muted"]).pack(side="right")
