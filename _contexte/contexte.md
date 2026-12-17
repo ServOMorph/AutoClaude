@@ -7,11 +7,9 @@ Outil Python qui détecte et clique automatiquement sur les boutons de confirmat
 Python 3.10+, CustomTkinter (UI), OpenCV/mss (détection d'image), PyInstaller (packaging)
 
 ## État actuel (réécrit intégralement à chaque /close)
-Release GitHub v2.5.12 publiée (tag + `AutoClaude.exe` fonctionnel) — jusqu'ici seul un exe
-périmé v2.5.0 était disponible publiquement. Premier build publié par erreur avec des
-dépendances manquantes (customtkinter absent de l'environnement de build), corrigé et asset
-remplacé. Correctif crash access violation AutoclickWorker (v2.5.11) toujours en attente de
-confirmation longue durée. Incohérence pyproject.toml (2.5.6) vs constants.py (2.5.12) non corrigée.
+Release v2.6.0 publiée : autoclick Claude Code et OpenCode, interface refondue, pastilles
+discrètes, stats par outil. Lint et Tests verts en CI (commit cb5bd08). Correctif crash access
+violation (v2.5.11) toujours en attente de confirmation sur session longue.
 
 ## Décisions structurantes (append only — 10 entrées max, archiver au-delà)
 - 2026-07-18 : Initialisation du protocole vibecoding.
@@ -39,3 +37,6 @@ confirmation longue durée. Incohérence pyproject.toml (2.5.6) vs constants.py 
   jusqu'ici. Premier build publié cassé (dépendances de build non installées, customtkinter
   manquant) ; corrigé et asset remplacé. Procédure de build validée : toujours installer
   requirements.txt avant `python build.py` et contrôler warn-AutoClaude.txt avant publication.
+- 2026-12-08 : OpenCode ajouté comme seconde cible (v2.6.0) ; capture et clic sérialisés par un
+  verrou partagé ; une pastille par cible, masquée seulement par le bouton Désactiver.
+- 2026-12-09 : Règles Ruff fixées à E4,E7,E9,F ; les défauts de Ruff changent selon la version.

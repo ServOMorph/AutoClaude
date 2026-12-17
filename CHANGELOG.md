@@ -4,6 +4,12 @@ Toutes les modifications notables de **AutoClaude** sont documentées dans ce fi
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+
+- Lint en CI : règles Ruff fixées dans `pyproject.toml`.
+
 ## [2.6.0] — 2026-12-08
 
 ### Ajouté

@@ -1,4 +1,4 @@
-# Signals — autoclaude   (MAJ 2026-08-10)
+# Signals — autoclaude   (MAJ 2026-12-17)
 
 ## Actions ouvertes
 - [P1] Confirmer sur une session longue (plusieurs heures, badges + autoclick actifs) que
@@ -8,10 +8,7 @@
   nouvelle entrée dans crash.log.
   réf: run.py (sentinelle session.lock, marqueur horodaté crash.log), src/core/detector.py,
   src/core/monitors.py, src/core/autoclick_service.py
-- [P2] Corriger l'incohérence de version dans pyproject.toml (affiche 2.5.6 alors que
-  src/config/constants.py et CHANGELOG.md sont à 2.5.12).
-  fait quand: pyproject.toml affiche la même version que constants.py.
-  réf: pyproject.toml, src/config/constants.py
+- Backlog : 2 entrées (amélioration 1, piste 1) — `_contexte/backlog.md`
 
 ## Contexte chaud
 - Analyse de ~/.autoclaude/logs/crash.log (13 sessions v2.5.10) : le correctif tk86t.dll/
@@ -26,40 +23,27 @@
   durée — seuls les tests unitaires valident le comportement. À rouvrir si nouvelle fault dans
   crash.log malgré le correctif, y compris avec un site natif différent.
 
-## Dernière session (2026-08-10)
-Publication de la release GitHub v2.5.12 (absente jusqu'ici — seul un exe périmé v2.5.0 était
-disponible). Premier build livré cassé : PyInstaller construit sans erreur bloquante même quand
-une dépendance manque dans l'environnement de build (`customtkinter` absent), l'utilisateur a
-eu un `ModuleNotFoundError` au lancement. Corrigé : dépendances installées (`pip install -r
-requirements.txt`), rebuild propre, vérification du fichier de warnings PyInstaller (aucune
-dépendance Windows manquante), test de lancement, asset remplacé sur la release existante
-(`gh release upload --clobber`).
+## Dernière session (2026-12-17)
+
+# Session du 2026-12-17 (travaux des 08 et 09/12)
 
 ## Décisions prises
-- Publication release v2.5.12 : tag git + asset `AutoClaude.exe` sur GitHub Releases.
-- Procédure de build validée : toujours `pip install -r requirements.txt` avant `python
-  build.py`, et contrôler `build/AutoClaude/warn-AutoClaude.txt` (grep sur les modules du
-  projet) avant de publier un exe.
-- Pas de bump de version (CHANGELOG/constants.py) cette session : aucun changement de code
-  applicatif, uniquement publication et correction du build/release.
+- Seconde cible OpenCode (bouton « Toujours autoriser »), activable avec Claude ou seule.
+- Pastille : visible si la cible est activée ; un clic bascule sans la masquer.
+- Règles Ruff fixées (E4,E7,E9,F) dans pyproject.toml.
 
 ## Livrables produits ou modifiés
-- Tag git `v2.5.12` (poussé sur origin)
-- Release GitHub v2.5.12 : `AutoClaude.exe` (74 MB), fonctionnel après remplacement de l'asset
-- gh CLI installé et authentifié sur la machine locale
+- Interface refondue, stats par outil, pastilles : commit c44e4eb, release v2.6.0 publiée
+- pyproject.toml : version alignée (2.6.0) et lint stabilisé (cb5bd08), Lint et Tests verts en CI
+- roadmap_opencode.md : phases 1 et 2 terminées
 
 ## Hypothèses validées / invalidées
-- INVALIDE : un build PyInstaller sans erreur de sortie signifie un exe fonctionnel -> faux,
-  les modules manquants ne sont que des warnings non bloquants.
-- VALIDE : après installation des dépendances et rebuild, l'exe se lance sans
-  ModuleNotFoundError et sans dépendance Windows manquante dans les warnings.
-- EN ATTENTE : le correctif crash access violation (2.5.11, cache moniteurs + suppression
-  fallback) n'a toujours pas été confirmé par une session longue réelle.
+- VALIDE : détection et clic OpenCode, exe v2.6.0 (tests manuels confirmés par l'utilisateur)
+- INVALIDE : l'échec du lint venait du code -> il venait des nouvelles règles par défaut de Ruff
+- EN ATTENTE : absence de crash access violation sur session longue
 
 ## Prochaine étape exacte
-Corriger l'incohérence de version pyproject.toml (2.5.6) vs constants.py (2.5.12). Puis
-lancer une session longue (plusieurs heures, badges + autoclick actifs) et vérifier crash.log :
-absence de nouvelle entrée toutes causes confondues (model_badge et autoclick_service).
+Lancer une session longue (plusieurs heures, autoclick actif) puis contrôler crash.log et session.lock.
 
 ## Question bloquante pour la session suivante
 Aucune
