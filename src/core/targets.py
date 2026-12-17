@@ -4,8 +4,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.config.constants import (
+    ASSET_RECOMMENDED_PNG, ASSET_SUBMIT_ACTIVE_PNG, ASSET_SUBMIT_INACTIVE_PNG,
     ASSET_YES_OPENCODE_PNG, ASSET_YES_PNG, COLOR_CLAUDE, COLOR_OPENCODE,
 )
+
+
+@dataclass(frozen=True)
+class QuestionAssets:
+    """Gabarits pour répondre « recommandé » à une question à choix."""
+
+    recommended: Path
+    submit_inactive: Path
+    submit_active: Path
 
 
 @dataclass(frozen=True)
@@ -17,9 +27,13 @@ class Target:
     short: str
     image_path: Path
     color: str
+    question: QuestionAssets | None = None
 
 
-CLAUDE = Target("claude", "Claude Code", "CL", ASSET_YES_PNG, COLOR_CLAUDE)
+CLAUDE = Target(
+    "claude", "Claude Code", "CL", ASSET_YES_PNG, COLOR_CLAUDE,
+    QuestionAssets(ASSET_RECOMMENDED_PNG, ASSET_SUBMIT_INACTIVE_PNG, ASSET_SUBMIT_ACTIVE_PNG),
+)
 OPENCODE = Target("opencode", "OpenCode", "OC", ASSET_YES_OPENCODE_PNG, COLOR_OPENCODE)
 
 TARGETS: dict[str, Target] = {t.key: t for t in (CLAUDE, OPENCODE)}

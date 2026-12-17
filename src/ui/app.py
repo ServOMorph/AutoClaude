@@ -190,6 +190,7 @@ class AutoClaudeApp(ctk.CTk):
             interval=settings.get("interval"),
             auto_stop=settings.get("auto_stop"),
             source=key,
+            question=target.question,
             on_click=self._on_autoclick,
             on_counted=lambda: self._ui_queue.put(lambda: self._refresh_click_ui(key)),
             on_stop=lambda: self._on_service_stopped(key, service),

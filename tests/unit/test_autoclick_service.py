@@ -38,6 +38,58 @@ def test_no_click_when_stopped_during_pre_click_delay():
     assert not service_module._ACTION_LOCK.locked()
 
 
+def _question_service():
+    from src.core.targets import CLAUDE
+    return _service(question=CLAUDE.question)
+
+
+def test_question_selects_recommended_then_submits():
+    """Sans bouton de confirmation, l'option recommandée est cliquée puis validée."""
+    service = _question_service()
+
+    with patch.object(service_module.detector, "grab_frames", return_value=[]), \
+         patch.object(service_module.detector, "match", return_value=None), \
+         patch.object(service_module.detector, "match_recommended", return_value=(5, 6)), \
+         patch.object(service_module.detector, "locate", return_value=(7, 8)), \
+         patch.object(service_module.clicker, "click_and_return", return_value=True) as click, \
+         patch.object(service_module.click_stats, "increment") as increment, \
+         patch.object(service_module.time, "sleep"):
+        assert service._scan_and_click() is True
+
+    assert [c.args for c in click.call_args_list] == [(5, 6), (7, 8)]
+    increment.assert_called_once_with("claude")
+
+
+def test_question_not_counted_when_submit_missing():
+    service = _question_service()
+
+    with patch.object(service_module.detector, "grab_frames", return_value=[]), \
+         patch.object(service_module.detector, "match", return_value=None), \
+         patch.object(service_module.detector, "match_recommended", return_value=(5, 6)), \
+         patch.object(service_module.detector, "locate", return_value=None), \
+         patch.object(service_module.clicker, "click_and_return", return_value=True), \
+         patch.object(service_module.click_stats, "increment") as increment, \
+         patch.object(service_module.time, "sleep"):
+        assert service._scan_and_click() is False
+
+    increment.assert_not_called()
+
+
+def test_confirm_button_has_priority_over_question():
+    service = _question_service()
+
+    with patch.object(service_module.detector, "grab_frames", return_value=[]), \
+         patch.object(service_module.detector, "match", return_value=(1, 2)), \
+         patch.object(service_module.detector, "match_recommended") as recommended, \
+         patch.object(service_module.clicker, "click_and_return", return_value=True) as click, \
+         patch.object(service_module.click_stats, "increment"), \
+         patch.object(service_module.time, "sleep"):
+        assert service._scan_and_click() is True
+
+    click.assert_called_once_with(1, 2)
+    recommended.assert_not_called()
+
+
 def test_no_click_when_button_absent():
     service = _service()
 

@@ -10,7 +10,10 @@ ROOT_DIR = Path(__file__).parent.parent.parent
 ASSETS_DIR = ROOT_DIR / "assets"
 ASSET_YES_PNG = ASSETS_DIR / "yes.png"
 ASSET_YES_OPENCODE_PNG = ASSETS_DIR / "yes_opencode.png"
-ASSET_LOGO_PNG = ASSETS_DIR / "Icone AutoClaude.png"
+ASSET_RECOMMENDED_PNG = ASSETS_DIR / "recommande.png"
+ASSET_SUBMIT_INACTIVE_PNG = ASSETS_DIR / "submit_answers_inactive.png"
+ASSET_SUBMIT_ACTIVE_PNG = ASSETS_DIR / "submit_answers.png"
+ASSET_LOGO_PNG =ASSETS_DIR / "Icone AutoClaude.png"
 ASSET_LOGO_ICO = ASSETS_DIR / "Icone AutoClaude.ico"
 
 # URLs

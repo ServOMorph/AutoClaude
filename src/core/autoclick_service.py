@@ -26,9 +26,11 @@ class AutoclickService:
         on_stop: callable = None,
         source: str = "claude",
         on_counted: callable = None,
+        question=None,
     ):
         """TODO: description de __init__."""
         self._image_path = image_path
+        self._question = question
         self._interval = interval
         self._auto_stop = auto_stop
         self._on_click = on_click
@@ -108,7 +110,7 @@ class AutoclickService:
         with _ACTION_LOCK:
             if self._stop_event.is_set():
                 return False
-            coords = detector.locate(self._image_path)
+            coords, is_question = self._detect()
             if not coords:
                 return False
             x, y = coords
@@ -117,8 +119,37 @@ class AutoclickService:
             time.sleep(PRE_CLICK_DELAY)  # Attendre que le bouton soit stable avant de cliquer
             if self._stop_event.is_set() or not clicker.click_and_return(x, y):
                 return False
+            if is_question and not self._submit_question():
+                self._last_click_time = time.time()
+                return False
         self._last_click_time = time.time()
         click_stats.increment(self._source)
         if self._on_counted:
             self._on_counted()
         return True
+
+    def _detect(self) -> tuple[tuple[int, int] | None, bool]:
+        """Bouton de confirmation, sinon option recommandée d'une question en attente."""
+        if not self._question:
+            return detector.locate(self._image_path), False
+        frames = detector.grab_frames()
+        if frames is None:
+            return detector.locate(self._image_path), False
+        coords = detector.match(frames, self._image_path)
+        if coords:
+            return coords, False
+        coords = detector.match_recommended(
+            frames, self._question.recommended, self._question.submit_inactive)
+        return coords, coords is not None
+
+    def _submit_question(self) -> bool:
+        """Valide la question après sélection de l'option recommandée."""
+        for _ in range(4):
+            time.sleep(0.3)
+            if self._stop_event.is_set():
+                return False
+            coords = detector.locate(str(self._question.submit_active))
+            if coords:
+                return clicker.click_and_return(*coords)
+        self._log.warning("Option recommandée cliquée mais bouton de validation introuvable")
+        return False
