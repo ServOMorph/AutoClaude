@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Tests](https://github.com/ServOMorph/AutoClaude/actions/workflows/tests.yml/badge.svg)](https://github.com/ServOMorph/AutoClaude/actions/workflows/tests.yml)
 [![Lint](https://github.com/ServOMorph/AutoClaude/actions/workflows/lint.yml/badge.svg)](https://github.com/ServOMorph/AutoClaude/actions/workflows/lint.yml)
-[![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)](https://github.com/ServOMorph/AutoClaude/releases)
+[![Version](https://img.shields.io/badge/version-2.7.0-blue.svg)](https://github.com/ServOMorph/AutoClaude/releases)
 
 > **Conçu pour [Claude Code](https://claude.ai/code) et [OpenCode](https://opencode.ai)** — donne plus d'autonomie à l'assistant en cliquant automatiquement sur ses boutons de confirmation, sans interrompre son flux de travail.
 
@@ -32,6 +32,7 @@ Pendant qu'il travaille, un assistant de code demande régulièrement une confir
 ## Fonctionnalités
 
 - **Deux cibles** : Claude Code et OpenCode, activables indépendamment
+- **Questions à choix de Claude Code** : coche l'option « (Recommandé) » puis clique sur « Submit answers » (libellé français uniquement)
 - Détection d'image par template matching (OpenCV + mss), multi-moniteur
 - Dégradation progressive : si une dépendance optionnelle manque, l'outil continue de fonctionner
 - Arrêt via Esc ou fermeture de la fenêtre
@@ -232,7 +233,7 @@ MIT — voir [LICENSE](LICENSE)
 Projet réalisé par ServOMorph avec ClaudeCode pour SérénIA Tech :
 https://serenia-tech.fr/
 
-Date : 8 décembre 2026 (v2.6.0)
+Date : 17 décembre 2026 (v2.7.0)
 
 ---
 

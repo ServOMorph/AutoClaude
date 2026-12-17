@@ -13,7 +13,7 @@ AutoClaude est un outil Python d'automatisation pour Windows qui assiste Claude 
 ## Fonctionnalités Principales
 
 1. **Autoclick par Template Matching** :
-   - Deux cibles indépendantes définies dans `src/core/targets.py` : Claude Code (`assets/yes.png`, bouton « Yes ») et OpenCode (`assets/yes_opencode.png`, bouton « Toujours autoriser », autorisation durable).
+   - Deux cibles indépendantes définies dans `src/core/targets.py` : Claude Code (`assets/yes.png`, bouton « Yes ») et OpenCode (`assets/yes_opencode.png`, bouton « Toujours autoriser », autorisation durable). La cible Claude Code répond aussi aux questions à choix : option « (Recommandé) » puis « Submit answers ».
    - Capture via `mss`, détection avec OpenCV ; un verrou partagé sérialise capture et clic entre les cibles.
    - La souris revient à sa position d'origine ; délai anti-boucle après chaque clic.
 

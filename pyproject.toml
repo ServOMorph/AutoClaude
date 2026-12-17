@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "autoclaude"
-version = "2.6.0"
+version = "2.7.0"
 description = "Outil d'autoclick pour Claude Code et OpenCode — détecte et clique automatiquement les boutons de confirmation"
 readme = "README.md"
 license = {text = "MIT"}

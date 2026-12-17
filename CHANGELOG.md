@@ -6,6 +6,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et ce pr
 
 ## [Non publié]
 
+## [2.7.0] — 2026-12-17
+
+### Ajouté
+
+- **Réponse aux questions à choix de Claude Code** — sans bouton de confirmation à l'écran, la cible Claude Code coche l'option « (Recommandé) » d'une question en attente puis la valide. Les questions déjà répondues sont ignorées. Libellé français uniquement.
+
 ### Corrigé
 
 - Lint en CI : règles Ruff fixées dans `pyproject.toml`.
