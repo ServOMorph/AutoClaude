@@ -1,5 +1,6 @@
 """TODO: description du module."""
 
+import winsound
 import gc
 import queue
 import customtkinter as ctk
@@ -191,6 +192,9 @@ class AutoClaudeApp(ctk.CTk):
             auto_stop=settings.get("auto_stop"),
             source=key,
             question=target.question,
+            blocked_path=target.blocked_path,
+            extra_paths=target.extra_paths,
+            on_blocked=lambda: self._ui_queue.put(lambda: self._alert_blocked(key)),
             on_click=self._on_autoclick,
             on_counted=lambda: self._ui_queue.put(lambda: self._refresh_click_ui(key)),
             on_stop=lambda: self._on_service_stopped(key, service),
@@ -199,6 +203,11 @@ class AutoClaudeApp(ctk.CTk):
         self._pinned.add(key)
         service.start()
         self._set_active_ui(key, True)
+
+    def _alert_blocked(self, key: str):
+        """Signale une commande bloquée par le mode auto, à traiter à la main."""
+        winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+        self._cards[key].show_error("Commande bloquée : à valider à la main")
 
     def _set_active_ui(self, key: str, active: bool):
         self._cards[key].set_active(active)

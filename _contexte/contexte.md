@@ -7,16 +7,12 @@ Outil Python qui détecte et clique automatiquement sur les boutons de confirmat
 Python 3.10+, CustomTkinter (UI), OpenCV/mss (détection d'image), PyInstaller (packaging)
 
 ## État actuel (réécrit intégralement à chaque /close)
-Release v2.6.0 publiée : autoclick Claude Code et OpenCode, interface refondue, pastilles
-discrètes, stats par outil. Lint et Tests verts en CI (commit cb5bd08). Correctif crash access
-violation (v2.5.11) toujours en attente de confirmation sur session longue.
+Release v2.7.0 publiée (CI verte) : autoclick Claude Code et OpenCode, réponse « (Recommandé) » aux
+questions à choix. Non publié : garde « Blocked by auto mode », bouton « Yes, allow », seuils dédiés,
+correctif Submit ; à valider en réel puis publier en v2.7.1. Correctif crash access violation
+(v2.5.11) : aucune fault dans crash.log le 2026-12-17, session longue P1 non close.
 
 ## Décisions structurantes (append only — 10 entrées max, archiver au-delà)
-- 2026-07-18 : Initialisation du protocole vibecoding.
-- 2026-07-18 : Badge overlay modèle Claude (Haiku/Sonnet/Opus/Fable) — violet foncé,
-  attaché à une fenêtre VSCode+Claude Code, modèle choisi manuellement, clic droit
-  pour changer le modèle ou supprimer le badge (pas d'action au clic gauche, réservé
-  au drag & drop).
 - 2026-07-19 : Persistance des badges par titre de fenêtre (hwnd non stable entre sessions) ;
   restauration au démarrage uniquement si la fenêtre existe encore.
 - 2026-07-19 : Crash tk86t.dll causé par les cycles withdraw/deiconify + geometry non
@@ -40,3 +36,7 @@ violation (v2.5.11) toujours en attente de confirmation sur session longue.
 - 2026-12-08 : OpenCode ajouté comme seconde cible (v2.6.0) ; capture et clic sérialisés par un
   verrou partagé ; une pastille par cible, masquée seulement par le bouton Désactiver.
 - 2026-12-09 : Règles Ruff fixées à E4,E7,E9,F ; les défauts de Ruff changent selon la version.
+- 2026-12-17 : La cible Claude répond aux questions à choix (option « (Recommandé) » puis
+  « Submit answers ») ; seuils dédiés 0,83 car le rendu du texte varie avec la largeur du panneau.
+- 2026-12-17 : Garde, sur décision de l'utilisateur : aucun clic automatique sur un écran
+  « Blocked by auto mode » (le contrôle du mode auto n'est jamais contourné) ; bip et message.

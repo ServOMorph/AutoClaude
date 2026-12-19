@@ -6,6 +6,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et ce pr
 
 ## [Non publié]
 
+### Ajouté
+
+- **Garde « Blocked by auto mode »** — sur un écran où le mode auto a bloqué une commande, aucun clic automatique : bip et message sur la carte Claude. Les autres écrans restent surveillés.
+- **Bouton « Yes, allow… »** de Claude Code reconnu (autorisation pour la session), sous la garde.
+
+### Corrigé
+
+- « (Recommandé) » non détecté quand le panneau a une autre largeur : seuil propre à ce libellé (0,83).
+- Envoi « Submit answers » non trouvé après la sélection : seuil propre (0,83) et attente portée à 6 s.
+
 ## [2.7.0] — 2026-12-17
 
 ### Ajouté

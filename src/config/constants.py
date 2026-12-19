@@ -9,11 +9,13 @@ APP_NAME = "AutoClaude"
 ROOT_DIR = Path(__file__).parent.parent.parent
 ASSETS_DIR = ROOT_DIR / "assets"
 ASSET_YES_PNG = ASSETS_DIR / "yes.png"
+ASSET_YES_ALLOW_PNG = ASSETS_DIR / "yes_allow.png"
 ASSET_YES_OPENCODE_PNG = ASSETS_DIR / "yes_opencode.png"
 ASSET_RECOMMENDED_PNG = ASSETS_DIR / "recommande.png"
 ASSET_SUBMIT_INACTIVE_PNG = ASSETS_DIR / "submit_answers_inactive.png"
 ASSET_SUBMIT_ACTIVE_PNG = ASSETS_DIR / "submit_answers.png"
 ASSET_LOGO_PNG =ASSETS_DIR / "Icone AutoClaude.png"
+ASSET_BLOCKED_PNG = ASSETS_DIR / "blocked_auto_mode.png"
 ASSET_LOGO_ICO = ASSETS_DIR / "Icone AutoClaude.ico"
 
 # URLs
@@ -45,6 +47,9 @@ DEFAULT_INTERVAL = 0.5
 DEBUG_COMPTEUR = False
 COOLDOWN_DURATION = 3.0
 CONFIDENCE_THRESHOLD = 0.90
+RECOMMENDED_THRESHOLD = 0.83
+BLOCKED_THRESHOLD = 0.80
+SUBMIT_THRESHOLD = 0.83
 PRE_CLICK_DELAY = 1.0
 
 # Overlay flottant

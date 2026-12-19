@@ -1,6 +1,6 @@
 """TODO: description du module."""
 
-from src.config.constants import CONFIDENCE_THRESHOLD
+from src.config.constants import BLOCKED_THRESHOLD, CONFIDENCE_THRESHOLD, RECOMMENDED_THRESHOLD
 from src.core.monitors import get_all_monitors
 
 try:
@@ -246,6 +246,20 @@ def match(frames, path, confidence: float = None) -> tuple[int, int] | None:
     return None
 
 
+def split_blocked(frames, blocked_path) -> tuple[list, bool]:
+    """Écarte les moniteurs affichant une commande bloquée par le mode auto.
+    Gabarit illisible : aucun moniteur n'est jugé sûr."""
+    template = _load_template(blocked_path)
+    if template is None:
+        return [], False
+    safe = []
+    for monitor, gray in frames:
+        result = _cv2.matchTemplate(gray, template, _cv2.TM_CCOEFF_NORMED)
+        if _cv2.minMaxLoc(result)[1] < BLOCKED_THRESHOLD:
+            safe.append((monitor, gray))
+    return safe, len(safe) < len(frames)
+
+
 def match_recommended(frames, recommended_path, submit_path, confidence: float = None,
                       max_above: int = 400) -> tuple[int, int] | None:
     """Option « (Recommandé) » d'une question en attente : la plus basse au-dessus d'un
@@ -269,7 +283,7 @@ def match_recommended(frames, recommended_path, submit_path, confidence: float =
         if region.shape[0] < rh or region.shape[1] < rw:
             continue
         found = _cv2.matchTemplate(region, rec, _cv2.TM_CCOEFF_NORMED)
-        ys, xs = _np.where(found >= confidence)
+        ys, xs = _np.where(found >= RECOMMENDED_THRESHOLD)
         if len(ys) == 0:
             continue
         i = int(_np.argmax(ys))
